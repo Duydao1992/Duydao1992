@@ -354,6 +354,11 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .qrow3{display:flex;gap:7px;margin-top:8px}
 .qrow3 button{flex:1;border-radius:12px;padding:11px 4px;font-size:12.5px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu)}
 .qrow3 .ok{color:#5fd97f}.qrow3 .no{color:#ff7b7d}
+.freegap{display:flex;align-items:center;justify-content:center;gap:7px;margin:9px 0;padding:11px 12px;
+  border:1px dashed #3a4a63;border-radius:14px;background:rgba(90,170,255,.06);color:#8ab4ff;
+  font-size:11.5px;font-weight:600;letter-spacing:.2px}
+.freegap span{font-size:14px;line-height:1}
+.freegap b{color:#cfe2ff}
 .clash{margin-top:8px;background:rgba(255,123,125,.1);border:1px solid rgba(255,123,125,.45);color:#ff9b9d;
   border-radius:10px;padding:7px 9px;font-size:11px;line-height:1.45;font-weight:600}
 .fxwarn{margin-top:8px;background:rgba(255,123,125,.1);border:1px solid rgba(255,123,125,.45);color:#ff9b9d;
@@ -947,7 +952,8 @@ const BASE=[
   {k:'st',n:'Sở thích',        c:'#ff5fa2',q:4},
   {k:'kh',n:'Kế hoạch',        c:'#3b82f6',q:2},
   {k:'tl',n:'Trị liệu tâm lý', c:'#94a3b8',q:2},
-  {k:'lh',n:'Lực hấp dẫn',     c:'#ff9500',q:2}];
+  {k:'lh',n:'Lực hấp dẫn',     c:'#ff9500',q:2},
+  {k:'ht',n:'Học Tập',         c:'#2bc4a8',q:2}];
 const PALETTE=['#ff4d4f','#ff7a45','#ff9500','#f0c419','#9ec437','#35c759','#2bc4a8','#3b82f6','#6366f1','#a855f7','#ff5fa2','#94a3b8','#f2f4f8','#b08968'];
 const DOW=['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'];
 const DOWS=['CN','T2','T3','T4','T5','T6','T7'];
@@ -1960,7 +1966,8 @@ function renderCounter(){
      <div class="tx">Nhiệm vụ hoàn thành<small>${done?'Trọn vẹn hôm nay — giỏi lắm!':'còn '+(all.length-nd)+' việc chưa xong'}</small></div>
      <div class="cbar"><i style="width:${pc.toFixed(1)}%"></i></div>`;
 }
-const catsByQ=()=>allCats().slice().sort((a,b)=>((a.q||4)-(b.q||4))||allCats().indexOf(a)-allCats().indexOf(b));
+const catsByQ=()=>{const L=allCats();
+  return L.map((c,i)=>[c,i]).sort((a,b)=>((a[0].q||4)-(b[0].q||4))||(a[1]-b[1])).map(x=>x[0]);};
 function renderWheel(){
   const items=visible(),cats=catsByQ(),tot={};
   cats.forEach(c=>tot[c.k]=0);
@@ -2013,7 +2020,9 @@ function renderList(){
   box.innerHTML=rows.map((r,idx)=>{
     const {i,st,en,late,status,miss,clash}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
     const hot=!fin&&!isRun&&i.fx&&N>=offOf(i.fx)-1&&N<offOf(i.fx)+Math.max(5,Number(i.m));
-    const restRow=idx>0?`<div class="rest">· nghỉ ${GAP} phút ·</div>`:'';
+    const restRow=idx===0?'' : (r.gap>0
+      ? `<div class="freegap"><span>⌛</span> Còn trống <b>${dur(r.gap)}</b> · có thể xếp thêm việc</div>`
+      : `<div class="rest">· nghỉ ${GAP} phút ·</div>`);
     let pom='<div class="pom"></div>';
     const segs=segsOf(i);
     if(i.pom&&segs.length>1){
@@ -2146,7 +2155,7 @@ function renderWeek(){
       <span class="tg">${it.length?it.length+' việc xong · '+dur(tot):'chưa xong việc nào'}</span></div>
       <div class="stack">${st}</div></div>`;}).join('');
   const lg=document.getElementById('weekLegend');
-  if(lg) lg.innerHTML=allCats().filter(c=>used.has(c.k))
+  if(lg) lg.innerHTML=catsByQ().filter(c=>used.has(c.k))
     .map(c=>`<span><i style="background:${c.c}"></i>${esc(c.n)}</span>`).join('')
     ||'<span style="color:#5c6679">Tuần này chưa có việc nào hoàn thành.</span>';
 }
@@ -2229,7 +2238,7 @@ document.getElementById('dDows').innerHTML=[1,2,3,4,5,6,0].map(d=>`<button type=
 function quickVals(){ return form.unit==='pom'?[1,2,3,4,5,6,7,8,9,10]:[15,30,45,60,90,120]; }
 function paintCats(){
   document.getElementById('fCats').innerHTML=
-    allCats().map(c=>`<button type="button" data-k="${c.k}" title="${esc(c.n)}"><span class="dot" style="background:${c.c}"></span><span class="nm2">${esc(c.n)}</span></button>`).join('')
+    catsByQ().map(c=>`<button type="button" data-k="${c.k}" title="${esc(c.n)}"><span class="dot" style="background:${c.c}"></span><span class="nm2">${esc(c.n)}</span></button>`).join('')
     +'<button type="button" class="plus" id="fAddCat">＋ Thêm phân loại</button>';
   document.querySelectorAll('#fCats [data-k]').forEach(b=>{
     const on=b.dataset.k===form.k,c=CATof(b.dataset.k).c;
@@ -2815,7 +2824,7 @@ document.getElementById('goalList').addEventListener('input',e=>{
   state.goals=state.goals||{};
   if(mins) state.goals[k]=mins; else delete state.goals[k];
   save(); renderWheel(); renderStat();
-  document.getElementById('goalBar').innerHTML=allCats().filter(c=>goalOf(c.k)).map(c=>`<i style="width:${(goalOf(c.k)/1440*100).toFixed(2)}%;background:${c.c}"></i>`).join('')+'<i style="flex:1;background:#202735"></i>';
+  document.getElementById('goalBar').innerHTML=catsByQ().filter(c=>goalOf(c.k)).map(c=>`<i style="width:${(goalOf(c.k)/1440*100).toFixed(2)}%;background:${c.c}"></i>`).join('')+'<i style="flex:1;background:#202735"></i>';
   const tot=goalTotal();
   document.getElementById('goalSum').innerHTML=tot?`Đã đặt <b>${dur(tot)}</b> / 24h · còn trống <b>${dur(Math.max(0,1440-tot))}</b>`+(tot>1440?' <span style="color:#ff7b7d">· vượt quá 24 giờ!</span>':''):'Chưa đặt ước lượng nào.';
 });
