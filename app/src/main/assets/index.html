@@ -437,7 +437,6 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
   <div id="questWrap"></div>
   <button class="addbtn" id="openAdd">+ Thêm công việc / thói quen</button>
   <button class="addplan" id="addPlan" type="button" style="display:none">🗓 Thêm thẻ “Lên Lịch Cho Ngày Mai”</button>
-  <button class="pribtn" id="autoPBtn" type="button"></button>
   <div id="lateNote" class="lateNote" style="display:none"></div>
   <button class="hidedone" id="hideDone" type="button"></button>
   <div id="list"></div>
@@ -619,6 +618,10 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 <div class="pane" id="pane-dharma"></div>
 
 <div class="pane" id="pane-set">
+  <div class="vsec">
+    <h3>Sắp xếp thẻ</h3>
+    <button class="pribtn" id="autoPBtn" type="button"></button>
+  </div>
   <div class="vsec">
     <h3>Giọng đọc nhắc việc</h3>
     <div class="vrow"><div><div class="tt">Bật giọng đọc</div><div class="ts">Đọc khi tới giờ, bắt đầu, nghỉ, sắp hết, xong</div></div>
@@ -2207,8 +2210,7 @@ function renderStat(){
 }
 function render(){
   DAYSTART=startMin(); todayDow=logicalNow().getDay();
-  document.getElementById('dateLine').textContent=DOW[todayDow]+', '+logicalNow().toLocaleDateString('vi-VN')
-    +(DAYSTART?' · ngày '+state.start+'→'+hm(DAYSTART-1):'');
+  document.getElementById('dateLine').textContent=DOW[todayDow]+', '+logicalNow().toLocaleDateString('vi-VN');
   document.getElementById('startTime').value=state.start;
   renderCounter();renderWheel();renderQuest();renderList();renderHabit();renderWeek();renderStat();renderDharma();save();
 }
