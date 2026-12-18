@@ -491,7 +491,7 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 .hbNote button{background:rgba(255,77,79,.1);border:1px solid rgba(255,77,79,.3);color:#ff7b7d;border-radius:11px;padding:9px 14px;font-size:11.5px;font-weight:600;margin-top:8px}
 </style>
 <div class="pane hbWrap" id="pane-habit"></div>
-<div class="pane" id="pane-week" style="padding-top:10px"></div>
+
 <div class="pane" id="pane-stat" style="padding-top:10px"></div>
 
 <style>
@@ -534,6 +534,29 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 .grow2 .hh{font-size:11px;color:var(--mu)}
 .perm{width:100%;background:var(--s2);border:1px solid var(--bd);color:var(--tx);border-radius:12px;padding:11px;font-size:12.5px;font-weight:600;margin-bottom:8px}
 </style>
+<style>
+.dsec{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);padding:13px;margin:10px 0}
+.dsec h3{font-size:13px;margin:0 0 10px;font-weight:700}
+.dnow{background:linear-gradient(135deg,rgba(240,196,25,.14),rgba(240,196,25,.04));border:1.5px solid rgba(240,196,25,.5);border-radius:18px;padding:14px;margin:10px 0}
+.dnow .k2{font-size:10.5px;font-weight:800;letter-spacing:.7px;color:var(--gold)}
+.dnow .tx2{font-size:14px;line-height:1.65;margin-top:9px}
+.dnow .mt{font-size:10.5px;color:var(--mu);margin-top:9px}
+.dslots{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.dslot{font-size:11px;font-weight:700;border-radius:9px;padding:7px 9px;background:var(--s2);border:1px solid var(--bd);color:var(--mu);font-variant-numeric:tabular-nums}
+.dslot.done{background:rgba(53,199,89,.12);border-color:rgba(53,199,89,.45);color:#5fd97f}
+.dslot.next{background:rgba(240,196,25,.14);border-color:rgba(240,196,25,.5);color:#e9c44a}
+.dlist{max-height:300px;overflow:auto;background:#0f131a;border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:8px}
+.dline{font-size:11.5px;line-height:1.6;color:#b9c2d0;padding:7px 0;border-bottom:1px solid #1d2430;display:flex;gap:8px}
+.dline:last-child{border-bottom:0}
+.dline b{color:#5c6679;flex:0 0 auto;font-size:10.5px;padding-top:2px}
+.drow{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.drow .nmx{flex:1;font-size:12.5px;font-weight:600}
+.drow .nmx small{display:block;color:var(--mu);font-size:10.5px;font-weight:500;margin-top:2px}
+.drow input[type=number]{width:62px;background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:8px;font-size:14px;text-align:center}
+.drow input[type=time]{width:92px;background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:8px;font-size:13px;text-align:center}
+</style>
+<div class="pane" id="pane-dharma"></div>
+
 <div class="pane" id="pane-set">
   <div class="vsec">
     <h3>Giọng đọc nhắc việc</h3>
@@ -795,8 +818,8 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 <nav class="tabbar" role="tablist">
   <button role="tab" aria-selected="true" data-tab="today"><b>◴</b>Hôm nay</button>
   <button role="tab" aria-selected="false" data-tab="habit"><b>✓</b>Theo dõi</button>
-  <button role="tab" aria-selected="false" data-tab="week"><b>▦</b>Lịch tuần</button>
   <button role="tab" aria-selected="false" data-tab="stat"><b>◍</b>Thống kê</button>
+  <button role="tab" aria-selected="false" data-tab="dharma"><b>☸</b>Lời Pháp</button>
   <button role="tab" aria-selected="false" data-tab="set"><b>⚙</b>Cài đặt</button>
 </nav>
 
@@ -885,7 +908,7 @@ for(const k of ['rec','fired']) if(!state[k]||state[k].d!==d10()) state[k]=(k===
 
 const pad=n=>String(n).padStart(2,'0');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({items:state.items,cats:state.cats,start:state.start,
-  voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded,arch:state.arch,goals:state.goals,prog:state.prog}));}
+  voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded,arch:state.arch,goals:state.goals,prog:state.prog,dharma:state.dharma}));}
   catch(e){try{LOG('ERROR','Không lưu được dữ liệu: '+(e.message||e));}catch(_){}} };
 
 /* ===================== NHẬT KÝ ===================== */
@@ -1122,28 +1145,147 @@ function webSpeak(text){
   }catch(e){ LOG('ERROR','Giọng web lỗi: '+(e.message||e)); return false; }
 }
 const fill=(tpl,v)=>String(tpl).replace(/\{(\w+)\}/g,(m,k)=>v&&v[k]!=null?v[k]:'');
-async function speak(key,vars){
-  if(!state.voice.on){ LOG('INFO','Giọng đang tắt, bỏ qua ['+key+']'); return; }
-  const txt=fill(state.msg[key]!=null?state.msg[key]:DEFMSG[key]||'',vars||{});
-  if(!txt.trim()){ LOG('WARN','Câu ['+key+'] rỗng, không đọc'); return; }
-  LOG('INFO','Đọc ['+key+'] '+txt.slice(0,70));
+async function speakOut(txt){
   if(state.voice.engine==='edge'&&!edgeOff){
     try{ await edgeSpeak(txt); edgeFails=0; setVStat('Giọng Edge đang đọc ('+state.voice.edgeVoice+')'); return; }
     catch(e){
       const m=(e&&e.message)||e; edgeFails++;
-      if(edgeFails>=2){
-        edgeOff=true;
+      if(edgeFails>=2){ edgeOff=true;
         setVStat('Edge hỏng 2 lần liên tiếp → tạm dùng giọng máy cho tới khi bạn bấm Nghe thử.');
         LOG('WARN','Edge lỗi 2 lần ('+m+') → tắt tạm Edge, dùng giọng máy để khỏi trễ 5 giây mỗi câu');
-      }else{
-        setVStat('Edge lỗi ('+m+') → giọng máy'); LOG('WARN','Edge lỗi ('+m+') → chuyển giọng máy');
-      }
+      } else { setVStat('Edge lỗi ('+m+') → giọng máy'); LOG('WARN','Edge lỗi ('+m+') → chuyển giọng máy'); }
     }
   }
   if(nativeSpeak(txt)){ setVStat('Đang đọc bằng giọng máy (TTS Android).'); return; }
   if(webSpeak(txt)){ setVStat('Đang đọc bằng giọng web.'); return; }
   setVStat('Không có bộ đọc nào chạy được. Xem Nhật ký.');
   LOG('ERROR','Không có engine đọc nào dùng được (native='+(BR&&BR.speak?'có':'không')+', web='+('speechSynthesis' in window)+')');
+}
+function speakRaw(txt){
+  if(!state.voice.on){ LOG('INFO','Giọng đang tắt, không đọc lời pháp'); return; }
+  if(txt&&txt.trim()) speakOut(txt.trim());
+}
+async function speak(key,vars){
+  if(!state.voice.on){ LOG('INFO','Giọng đang tắt, bỏ qua ['+key+']'); return; }
+  const txt=fill(state.msg[key]!=null?state.msg[key]:DEFMSG[key]||'',vars||{});
+  if(!txt.trim()){ LOG('WARN','Câu ['+key+'] rỗng, không đọc'); return; }
+  LOG('INFO','Đọc ['+key+'] '+txt.slice(0,70));
+  await speakOut(txt);
+}
+
+/* ===================== LỜI PHÁP CAM LỒ ===================== */
+const DHARMA_DEFAULT = ["﻿Chúng ta phải tập thói quen mỗi ngày nghĩ những chuyện tốt, giữ giới luật, có qui củ, như vậy khi chúng ta tọa thiền, tự nhiên sẽ nghĩ đến Phật và câu thông với họ.", "“Phải có lòng quyết tâm vững mạnh như sư tử. Phải có một tấm lòng thương yêu mềm như lông hồng, mỗi thứ nhỏ nhặt đều lay động được. Tâm trí, lòng quyết tâm của quý vị phải như núi, một khi đã quyết định, biết việc gì tốt thì nương vào đó”", "“Bất cứ điều gì mình còn quyến luyến và biết nó không tốt cho mình thì ráng “cắt, cắt, cắt” bằng cây kéo lớn”", "“Cứ xem đời mình là chuyện khẩn cấp thì quý vị sẽ tỉnh táo hơn, đầu óc nhạy bén hơn, trí thông minh cao hơn. Làm mọi việc như là ngày mai mình sẽ chết, bởi vì quý vị có thể chết. Không ai đảm bảo được là mình sẽ sống sau ngày mai, đúng không?”", "“Có người bạn đời cũng không sao, nhưng quý vị phải độc lập. Chỉ có vậy quý vị mới lên được đẳng cấp cao hơn và giúp người bạn đời của mình”", "“Phải tu hành như mình không có ngày mai, Tất cả đều là bên trong. Không phải bên ngoài”", "“Bất cứ gì liên quan đến những vấn đề vật chất bên ngoài đều không quan trọng. Bất cứ chuyện gì liên quan đến chúng ta đều là chuyện nhỏ”", "“Lúc nào quý vị cũng được thêm điểm nếu biết cách. Ngay cả nếu quý vị không thiền giỏi, có nhiều cách để được điểm công đức tâm linh. Quý vị đọc sách Sư Phụ, ngay cả hình. Ồ, rất nhiều công đức, hiểu không? Ngay cả hình, đọc bản tin, đọc kinh sách, xem video, cũng giống như gặp tôi vậy. Hiểu không? Được cả triệu điểm. Mỗi lần như vậy, lúc nào cũng vậy, nếu thực hành 24/24, bất cứ lúc nào có thể, quý vị sẽ lên Đẳng Cấp Thứ 5 chớp nhoáng”", "“Nếu đồng tu tôn sùng quý vị hoặc gì đó, đừng nên quá hãnh diện, hiểu chưa? Lúc nào cũng phải kiểm soát thân khẩu ý xem có đúng, có bình thường không. Luôn luôn cảnh giác những gì mình nghĩ, những gì mình làm”", "“Phải nhớ trau dồi phẩm chất của mình, huấn luyện đầu óc để hữu hiệu trong mọi cách, hướng dẫn đầu óc lúc nào cũng thiên về phụng sự, tình thương vô điều kiện”", "“Bất cứ gì liên quan trực tiếp tới Sư Phụ, đặc biệt là băng thâu hình. Bất cứ những gì có liên quan đến Sư Phụ, chỉ chìm ngập trong đó suốt ngày, bất cứ lúc nào có thể”", "“Trận chiến của người tầm đạo diễn ra ngày đêm, khi nào còn sống” Kabir", "Quý vị hỏi tôi làm cách nào để tránh được ngã chấp. Tôi khuyên quý vị nên Quán Âm nhiều hơn. Hãy ráng kiểm thảo và kềm chế mình, đừng thêm ngã chấp vào hay lặp lại thói quen. Nếu có thể tránh thì hãy ngưng lại. Nếu không biết đó là ngã chấp thì còn tệ hơn. Chúng ta phải Quán Âm nhiều hơn nữa. Hãy Quán Âm nhiều hơn. Âm thanh sẽ tự động tẩy rửa chúng ta. Không còn cách nào khác.", "Minh Sư nói: “Càng học nhiều và hiểu biết nhiều thì càng khó liễu ngộ Chân Lý. Những thứ học được tích lũy trong đầu, trở nên bế tắc.", "Quý vị chỉ cần xay tất cả với nhau, rồi uống nhanh, không lọc, chất xơ tốt cho quý vị. Nước ép sẽ đi thẳng vào máu, không cần tiêu hóa. Chất xơ làm sạch cặn bã trong ruột và dạ dày. Vì thức ăn nếu ở lâu trong cơ thể nó sẽ thối rửa, không tốt cho chúng ta. Chúng ta nên sống bằng nước ép, hoặc uống nước ép trước bữa ăn", "Cơ thể này như máy vi tính, nên quý vị cần phải chăm sóc nó mỗi ngày", "Đôi khi tôi muốn hét lên thật to: Tất cả quý vị chỉ nên niệm Hồng Danh, thiền càng nhiều càng tốt ở nhà và bất cứ đâu, và chỉ muốn giải thoát khỏi tất cả các thế giới bóng đã được tạo ra. Đó sẽ là điều ước muốn tốt nhất, chứ đừng nên ước gì khác", "Hãy bừng tỉnh, đừng bám víu vào bất cứ gì trên thế giới này. Dù có đẹp thế nào, dù có quyến rũ thế nào, dù hứa hẹn thế nào. Chúng chỉ là xiềng xích trói buộc quý vị mãi mãi trong vòng luân hồi", "Đồ ngọt phá hủy vitamin trong cơ thể, không tốt cho não bộ. Cách tốt nhất là cung cấp đầy đủ dinh dưỡng cho cơ thể, vì nếu không đủ dinh dưỡng cơ thể sẽ thèm ngọt", "Quý vị niệm chậm theo tốc độ mình muốn. Như là cứ 2,3 phút một câu. Bởi vì quý vị cũng cần phải tập trung, không nên niệm nhanh quá", "Đa số người tu hành không thành công, không tiến bộ, đều là vì dùng đầu óc quá nhiều", "Sư Phụ bảo quý vị làm gì, quý vị cứ theo vậy mà làm thì sẽ được phước báu", "Khi quý vị gặp rắc rối, chỉ cần tọa thiền nhiều hơn, rồi mọi vấn đề sẽ được hóa giải", "Để tôi nói quý vị nghe tại sao trong lúc thiền quý vị không có thể nghiệm bên trong. Bởi vì lúc đó quý vị không hoàn toàn buông bỏ và quý vị không thật sự tập trung", "Mang hình, đọc bản tin, đọc kinh sách, xem băng cũng giống như gặp tôi vậy. Hiểu chưa? Được cả triệu điểm. Mỗi lần như vậy, lúc nào cũng vậy, nếu thực hành 24/24, bất cứ lúc nào có thể được, quý vị sẽ lên đẳng cấp thứ Năm rất nhanh", "Càng tỉnh táo càng nhiều điểm tâm linh, thậm chí chỉ duy trì sự tỉnh táo, nghĩ về thiền, muốn thiền, và nghĩ đủ thứ chuyện nhưng vẫn tỉnh táo và thiền, trong tâm muốn điều đó thì cũng khiến quý vị kiếm được nhiều công đức. Hãy tỉnh táo vào ban đêm, đó là thời điểm sự gia trì đến nhiều nhất", "Bởi vì nếu quý vị không chết đối với thế giới này, thì quý vị không thể sống với Thượng Đế. Cho nên chúng ta phải nhất tâm bất loạn", "Khi phạm giới sẽ giống như bong bóng bị thủng, dù quý vị có bơm vào đó bao nhiêu lực lượng, cuối cùng cũng sẽ bị rò rỉ đi hết", "Số lượng thời gian và hơi thở cho mỗi người đã được định sẵn. Thời gian cho tu hành cũng được định sẵn. Nếu không tận dụng thời gian, năng lượng đó để mà tu hành chăm chỉ thì tất cả sẽ hết. Vì thời gian của chúng ta rất giới hạn, Cho nên phải nhanh nhanh tu hành, chúng ta không biết mình còn bao nhiêu xăng nữa, do đó hãy mau mau bay càng xa càng tốt, đừng la cà uổng phí. Lát nữa trời sẽ tối, xăng sẽ hết, và chúng ta sẽ lâm nguy. Lúc đó tiếc nuối thì đã muộn", "Nhắc nhở đồng tu, vì lợi ích của quý vị: 5 Hồng Danh cả ngày = 91%, Món Quà = 92%. Tổng cộng = 183% sự bảo vệ.", "Ăn vừa đủ thôi, đừng ăn nhiều quá. Ăn nhiều quá sẽ hôn trầm. Thường sau khi ăn xong, mình sẽ buồn ngủ", "Thánh nhân không lãng phí – dù chỉ 1 phút", "Cho nên, xin hãy ráng nhớ. Niệm Năm Hồng Danh, gìn giữ Món Quà mà tôi tặng cho quý vị còn hơn cả sinh mạng của mình. Trân quý nó còn hơn cái gọi là cuộc đời trần thế này. Hãy tọa thiền, và nhớ thật kỹ, luôn cầu nguyện để được bảo vệ và để tiến bộ trên con đường tu hành", "Cho nên, xin hãy thiền càng nhiều càng tốt, ở bất cứ đâu, bất cứ khi nào mình có thì giờ. Hãy tiết kiệm thời giờ, đừng tán ngẫu hay bất cứ gì không cần thiết, chỉ nên thiền thôi. Một phút, hai phút, tất cả đều được tính. Tất cả đều được cộng vào. Đừng bận tâm tới trò chơi đang diễn ra trong thế giới ảo tưởng này, trong thế giới bóng này.", "Tôi luôn luôn sẵn sàng giúp quý vị, nhưng quý vị phải luôn luôn nhớ Nhà mình ở đâu. Hãy hướng nội để tìm nó, thì mình sẽ thấy tất cả ở đây, không có gì thật sự hiện hữu hết. Cho nên chỉ nhớ tới Thượng Đế. Nhớ tới sự giải thoát. Nhớ rằng thế giới này là cái bóng. Khi mình thật sự nhớ ra. Chúng ta chỉ nên muốn về Nhà thật của mình. Giải thoát khỏi đây, thế thôi. Bằng không quý vị bị mắc bẫy ở đây mãi mãi", "Không có bí quyết gì cả. Quý vị phải tập trung, nhất tâm bất loạn và tôn trọng giáo huấn của thầy. Nếu quý vị gặp trở ngại ở nhà, như chúng sinh vô hình quấy nhiễu, và thiền không tốt lắm, cảm thấy bất an, khó chịu thì có 2 giải pháp", "Nếu quý vị gặp trở ngại ở nhà, như chúng sinh vô hình quấy nhiễu, và thiền không tốt lắm, cảm thấy bất an, khó chịu thì có 2 giải pháp: Có thể mở băng của tôi lên, băng nhạc hoặc băng giảng pháp, mở nho nhỏ. Ở đàng trước, không phải ở phía sau. Không bao giờ để ở sau lưng. Vì rất khó mà kéo nó trở lại về phía trước. Bất cứ gì kéo sự chú tâm về hướng trái hay phía sau là không có lợi cho mình; Niệm lớn tên Năm Hồng Danh, niệm bao lâu cũng được nếu cần thiết, hoặc 1 tiếng đồng hồ, ngày nào cũng vậy cho đến khi tình thế khá hơn.", "Đầu óc là sản phẩm của ma vương. Mọi sự phân tích từ đầu óc đều là sai trái.", "Bí Quyết Nhập Định: đừng để ý đến cảm giác thân thể; cố gắng tập trung hết sức, không xả thiền giữa chừng; thiền trên 1 tiếng.", "Cảm xúc là cái bẫy khiến ta luân hồi. Vì vậy không được giận ghét ai, dù họ có đáng ghét thế nào đó là do nhân quả, họ xấu xa ra sao đó là chuyện của họ, đừng vì vậy mà khiến mình luân hồi. Cũng không được ưa thích bất cứ gì, không được lo lắng nữa. Tất cả chỉ đang giăng bẫy để lôi ta trở lại thế giới này. (Duy đạo)"];
+if(!state.dharma) state.dharma={on:true,lines:DHARMA_DEFAULT.slice(),n:20,from:'05:00',to:'21:00',plan:null,name:'lời_pháp_cam_lồ.txt (mẫu)'};
+if(!Array.isArray(state.dharma.lines)) state.dharma.lines=DHARMA_DEFAULT.slice();
+let lastDharma=null;
+
+function dharmaBusy(){            /* các khung giờ Tu hành hôm nay — không đọc chen vào */
+  return schedule(visible()).filter(r=>r.i.k==='tu').map(r=>[r.st,r.en]);
+}
+function makeDharmaPlan(){
+  const D=state.dharma;
+  const from=toMin(D.from||'05:00'), to=toMin(D.to||'21:00');
+  const n=Math.max(0,Math.min(200,Number(D.n)||0));
+  if(!D.lines.length||!n||to<=from){ D.plan={d:d10(),slots:[]}; save(); return; }
+  const busy=dharmaBusy(), slots=[];
+  const gap=Math.max(5,Math.floor((to-from)/(n+1)*0.6));
+  let g=0, last=-1;
+  while(slots.length<n && g++<4000){
+    const t=from+Math.floor(Math.random()*(to-from));
+    if(busy.some(([a,b])=>t>=a-2&&t<=b+2)) continue;
+    if(slots.some(s=>Math.abs(s.at-t)<gap)) continue;
+    let idx=Math.floor(Math.random()*D.lines.length);
+    if(D.lines.length>1&&idx===last) idx=(idx+1)%D.lines.length;
+    last=idx;
+    slots.push({at:t,idx,done:false});
+  }
+  slots.sort((a,b)=>a.at-b.at);
+  D.plan={d:d10(),slots};
+  save();
+  LOG('INFO','Lời Pháp: đã xếp '+slots.length+'/'+n+' lượt đọc hôm nay'+(slots.length<n?' (còn lại không tìm được khung giờ trống)':''));
+}
+function dharmaWatch(){
+  const D=state.dharma;
+  if(!D||!D.on||!D.lines.length) return;
+  if(!D.plan||D.plan.d!==d10()) makeDharmaPlan();
+  const N=nowMin();
+  for(const s of (D.plan.slots||[])){
+    if(s.done) continue;
+    if(N<s.at) break;
+    s.done=true; save();
+    if(N>s.at+10){ continue; }                 /* quá 10 phút thì bỏ qua lượt đó */
+    const txt=(D.lines[s.idx]||'').trim();
+    if(!txt) continue;
+    LOG('INFO','☸ Đọc Lời Pháp đoạn #'+(s.idx+1)+' lúc '+hm(s.at));
+    speakRaw(txt);
+    if(BR&&BR.notify){try{BR.notify('Lời Pháp · đoạn '+(s.idx+1),txt.slice(0,140));}catch(_){}}
+    lastDharma={idx:s.idx,t:hm(s.at)};
+    renderDharma();
+    break;
+  }
+}
+function renderDharma(){
+  const el=document.getElementById('pane-dharma'); if(!el) return;
+  const D=state.dharma, N=nowMin();
+  const slots=(D.plan&&D.plan.d===d10())?(D.plan.slots||[]):[];
+  const doneN=slots.filter(s=>s.done).length;
+  const nextI=slots.findIndex(s=>!s.done);
+  const now=lastDharma?`<div class="dnow"><div class="k2">ĐOẠN VỪA ĐỌC · ${lastDharma.t}</div>
+      <div class="tx2">${esc(D.lines[lastDharma.idx]||'')}</div>
+      <div class="mt">Đoạn số ${lastDharma.idx+1}/${D.lines.length}</div></div>`:'';
+  el.innerHTML = now + `
+    <div class="dsec">
+      <h3>Lời Pháp Cam Lồ</h3>
+      <div class="drow"><div class="nmx">Tự đọc trong ngày<small>Bỏ qua các khung giờ của nhóm Tu hành</small></div>
+        <button class="sw${D.on?' on':''}" id="dOn" type="button"></button></div>
+      <div class="drow"><div class="nmx">Số đoạn mỗi ngày</div>
+        <input type="number" id="dN" min="0" max="200" step="1" value="${D.n}"></div>
+      <div class="drow"><div class="nmx">Khung giờ đọc</div>
+        <input type="time" id="dFrom" value="${D.from}"><span style="color:var(--mu)">→</span><input type="time" id="dTo" value="${D.to}"></div>
+      <button class="perm" id="dPick" type="button">📄 Tải file .txt lời pháp lên</button>
+      <input type="file" id="dFile" accept=".txt,text/plain" style="display:none">
+      <div class="vstat" style="text-align:left">Đang dùng: <b>${esc(D.name||'(chưa đặt tên)')}</b> · <b>${D.lines.length}</b> đoạn</div>
+    </div>
+    <div class="dsec">
+      <h3>Lịch đọc hôm nay · ${doneN}/${slots.length}</h3>
+      ${slots.length?`<div class="dslots">${slots.map((s,k)=>
+        `<span class="dslot${s.done?' done':(k===nextI?' next':'')}" title="đoạn ${s.idx+1}">${hm(s.at)}</span>`).join('')}</div>`
+        :'<div class="vstat" style="text-align:left">Chưa có lượt nào. Bấm “Xếp lại lịch” bên dưới.</div>'}
+      <button class="perm" id="dRe" type="button" style="margin-top:11px">🔀 Xếp lại lịch hôm nay</button>
+      <button class="perm" id="dNow" type="button">▶ Đọc ngay một đoạn ngẫu nhiên</button>
+    </div>
+    <div class="dsec">
+      <h3>Nội dung đang nạp (${D.lines.length} đoạn)</h3>
+      <div class="dlist">${D.lines.map((l,k)=>`<div class="dline"><b>${k+1}.</b><span>${esc(l)}</span></div>`).join('')}</div>
+    </div>`;
+  const $=i=>document.getElementById(i);
+  $('dOn').addEventListener('click',()=>{D.on=!D.on;save();renderDharma();LOG('INFO','Lời Pháp: '+(D.on?'BẬT':'TẮT'));});
+  $('dN').addEventListener('change',e=>{D.n=Math.max(0,Math.min(200,Number(e.target.value)||0));makeDharmaPlan();renderDharma();});
+  $('dFrom').addEventListener('change',e=>{D.from=e.target.value||'05:00';makeDharmaPlan();renderDharma();});
+  $('dTo').addEventListener('change',e=>{D.to=e.target.value||'21:00';makeDharmaPlan();renderDharma();});
+  $('dPick').addEventListener('click',()=>$('dFile').click());
+  $('dFile').addEventListener('change',e=>{
+    const f=e.target.files&&e.target.files[0]; if(!f) return;
+    const rd=new FileReader();
+    rd.onload=()=>{
+      const raw=String(rd.result||'');
+      const ls=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+      if(!ls.length){ LOG('WARN','File lời pháp rỗng'); return; }
+      D.lines=ls; D.name=f.name; makeDharmaPlan(); renderDharma();
+      LOG('INFO','Nạp file lời pháp "'+f.name+'" — '+ls.length+' đoạn');
+    };
+    rd.onerror=()=>LOG('ERROR','Không đọc được file lời pháp');
+    rd.readAsText(f,'utf-8');
+    e.target.value='';
+  });
+  $('dRe').addEventListener('click',()=>{makeDharmaPlan();renderDharma();});
+  $('dNow').addEventListener('click',()=>{
+    if(!D.lines.length) return;
+    const i=Math.floor(Math.random()*D.lines.length);
+    lastDharma={idx:i,t:hm(nowMin())};
+    LOG('INFO','☸ Đọc ngay Lời Pháp đoạn #'+(i+1));
+    speakRaw(D.lines[i]); renderDharma();
+  });
 }
 
 /* ===================== CHẠY NHIỆM VỤ ===================== */
@@ -1269,6 +1411,7 @@ function clockWatch(){
       LOG('INFO','Hết 15 phút hoãn, sẽ nhắc lại');
     }
   }
+  dharmaWatch();
   const busy=document.getElementById('sheet').classList.contains('on')
           || document.getElementById('sheet2').classList.contains('on')
           || document.getElementById('sheet3').classList.contains('on');
@@ -1299,7 +1442,17 @@ function pushPlan(){
         if(at>Date.now()) ev.push({at,title:'Tới giờ: '+r.i.t,text:fill(M('due'),{ten:r.i.t,luc:hm(r.st),gio:durVi(Number(r.i.m))})});
       }
     }
-    BR.plan(JSON.stringify(ev.slice(0,40)),
+    const D=state.dharma;                       /* lời pháp cũng chạy nền */
+    if(D&&D.on&&D.plan&&D.plan.d===d10()){
+      const base0=new Date(); base0.setHours(0,0,0,0);
+      for(const sl of (D.plan.slots||[])){
+        if(sl.done) continue;
+        const at=base0.getTime()+Math.round(sl.at)*60000;
+        if(at>Date.now()) ev.push({at,title:'Lời Pháp · đoạn '+(sl.idx+1),text:(D.lines[sl.idx]||'').slice(0,400)});
+      }
+    }
+    ev.sort((a,b)=>a.at-b.at);
+    BR.plan(JSON.stringify(ev.slice(0,60)),
       run?((state.items.find(x=>x.id===run.id)||{t:''}).t):'',
       !!state.voice.bg);
   }catch(e){ LOG('ERROR','Gửi lịch nền lỗi: '+(e.message||e)); }
@@ -1546,7 +1699,8 @@ function renderHabit(){
       <span style="color:#ff7b7d">✗</span><b>chưa hoàn thành</b>
       <span style="color:#3a4356">–</span><b>chưa có dữ liệu</b>
       <span style="color:#2b3240">·</span><b>ngày không lặp</b></div>
-    <div class="hbNote">Ô chỉ được tích khi bạn thật sự bấm Hoàn thành hoặc Huỷ. Ngày chưa có dữ liệu để trống.</div>`;
+    <div class="hbNote">Ô chỉ được tích khi bạn thật sự bấm Hoàn thành hoặc Huỷ. Ngày chưa có dữ liệu để trống.</div>
+    <div class="shead" style="margin-top:20px">Khối lượng mỗi ngày trong tuần</div><div id="weekBox"></div>`;
 
   const hr=document.getElementById('hbRot');
   if(hr) hr.addEventListener('click',()=>{
@@ -1560,7 +1714,8 @@ function renderHabit(){
 }
 function seedHistory(){ /* không tạo dữ liệu mẫu nữa — bảng chỉ hiện đúng những gì bạn đã làm */ }
 function renderWeek(){
-  document.getElementById('pane-week').innerHTML=[1,2,3,4,5,6,0].map(d=>{
+  const box=document.getElementById('weekBox'); if(!box) return;
+  box.innerHTML=[1,2,3,4,5,6,0].map(d=>{
     const it=onDay(d),tot=it.reduce((s,i)=>s+Number(i.m),0);
     const st=it.map(i=>`<i style="background:${CATof(i.k).c};width:${(i.m/Math.max(tot,1)*100).toFixed(2)}%"></i>`).join('');
     return `<div class="day${d===todayDow?' now':''}"><div class="top"><span class="nm">${DOW[d]}${d===todayDow?' · hôm nay':''}</span>
@@ -1615,7 +1770,7 @@ function renderStat(){
 function render(){
   document.getElementById('dateLine').textContent=DOW[todayDow]+', '+new Date().toLocaleDateString('vi-VN');
   document.getElementById('startTime').value=state.start;
-  renderCounter();renderWheel();renderQuest();renderList();renderHabit();renderWeek();renderStat();save();
+  renderCounter();renderWheel();renderQuest();renderList();renderHabit();renderWeek();renderStat();renderDharma();save();
 }
 const renderAll=render;
 
@@ -1631,7 +1786,7 @@ function setTab(t){
   if(location.hash.slice(1)!==t) history.replaceState(null,'','#'+t);
 }
 document.querySelectorAll('[role=tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['today','habit','week','stat','set'].includes(h))setTab(h);});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['today','habit','stat','dharma','set'].includes(h))setTab(h);});
 
 /* ===================== FORM THẺ ===================== */
 let editing=null,touchedQ=false;
@@ -2094,7 +2249,7 @@ const BKV=4;
 function backupObj(){
   return {app:'nhipngay',v:BKV,at:new Date().toISOString(),
     data:{items:state.items,cats:state.cats,start:state.start,voice:state.voice,msg:state.msg,
-          lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,goals:state.goals}};
+          lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,goals:state.goals,dharma:state.dharma}};
 }
 const bkName=()=>{const d=new Date();return 'nhipngay-saoluu-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+'.json';};
 function bkStat(t){const el=document.getElementById('bkStat');if(el)el.textContent=t;}
@@ -2112,6 +2267,7 @@ function applyBackup(txt){
   state.lockPwd=d.lockPwd||'';
   state.hist=d.hist||(d.st&&d.st.d?{[d.st.d]:d.st.map}:{});
   state.goals=d.goals||{};
+  if(d.dharma) state.dharma={...state.dharma,...d.dharma};
   state.rec=(d.rec&&d.rec.d===d10())?d.rec:{d:d10(),map:{}};
   state.fired={d:d10(),ids:[]};
   state.items=state.items.map(i=>{const x={...i};
@@ -2318,7 +2474,7 @@ function start(d){
   clockWatch(); autoArchive();
   setInterval(clockWatch,20000);
   setInterval(autoArchive,300000);
-  const h=location.hash.slice(1);setTab(['today','habit','week','stat','set'].includes(h)?h:'today');
+  const h=location.hash.slice(1);setTab(['today','habit','stat','dharma','set'].includes(h)?h:'today');
 }
 window.claude?.hot?.snapshot(()=>({items:state.items,cats:state.cats,start:state.start,voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(null);
