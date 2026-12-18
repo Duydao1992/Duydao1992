@@ -1238,15 +1238,13 @@ function schedule(items){
   const drop=new Set();
   const endOf=(P,id)=>Math.max(P.plan[id]?P.plan[id].en:0,P.part2[id]?P.part2[id].en:0);
   const canDrop=i=>!isPlanCard(i)&&!stOf(i.id)&&!(run&&run.id===i.id);
-  const needMin=()=>{const L=items.filter(i=>!drop.has(i.id));
-    return L.reduce((a,i)=>a+mOf(i),0)+GAP*Math.max(0,L.length-1);};
   let PL=buildPlan(drop);
   const posMin=()=>{let mx=0;
     for(const i of items){ if(drop.has(i.id)||!PL.plan[i.id]) continue;
       const e=endOf(PL,i.id); if(e>mx) mx=e; }
     return Math.max(0,Math.round(mx-1440));};
   for(let guard=0;guard<120;guard++){
-    const over=Math.max(Math.round(needMin()-1440),posMin());   /* thiếu bao nhiêu phút */
+    const over=posMin();        /* thiếu bao nhiêu phút — đo trên lịch XẾP THẬT, không ước lượng */
     if(over<=0) break;
     const cand=items.filter(i=>!drop.has(i.id)&&canDrop(i)&&PL.plan[i.id]);
     if(!cand.length) break;
@@ -1254,7 +1252,7 @@ function schedule(items){
     cand.sort((a,b)=>((b.q||4)-(a.q||4))
       ||((endOf(PL,b.id)>1440?1:0)-(endOf(PL,a.id)>1440?1:0))
       ||(mOf(b)-mOf(a)));
-    const vanThieu=()=>Math.max(Math.round(needMin()-1440),posMin());
+    const vanThieu=()=>posMin();
     let xong=false;
     for(const c of cand){
       const room=mOf(c)-MINPART, cu=trim[c.id], SAVE=PL;
@@ -1411,7 +1409,7 @@ function schedule(items){
     r.gap=far==null?0:Math.max(0,Math.round(r.st-far));
     if(far==null||r.en>far) far=r.en;
   }
-  overflowMin=Math.max(0,needMin()-1440);
+  overflowMin=posMin();         /* chỉ báo vượt 24h khi lịch thật sự không xếp vừa */
   overflowCount=rows.filter(r=>r.en>1440&&!r.drop).length;
   return rows;
 }
@@ -2177,8 +2175,8 @@ function renderList(){
   const note=document.getElementById('lateNote');
   if(note){
     const msgs=[];
-    if(overflowMin>0) msgs.push('⛔ Lịch hôm nay cần '+dur(1440+overflowMin)+' (đã tính '+GAP
-      +' phút nghỉ giữa mỗi thẻ) — vượt 24 giờ '+dur(overflowMin)+'. Anh bớt hoặc rút ngắn bớt thẻ nha.');
+    if(overflowMin>0) msgs.push('⛔ Lịch hôm nay vượt quá 24 giờ '+dur(overflowMin)
+      +' — còn thẻ không xếp vừa trong ngày. Anh bớt hoặc rút ngắn bớt thẻ nha.');
     if(trimmedList.length) msgs.push('✂ Thiếu giờ — em rút tạm '
       +trimmedList.map(x=>'<b>'+x.p+' phút</b> của “'+esc(x.t)+'”').join(', ')
       +' (ít quan trọng nhất). Dư giờ trở lại em trả về như cũ.');
