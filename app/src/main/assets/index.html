@@ -479,14 +479,17 @@ body.wide header,body.wide .creed,body.wide #counter,body.wide .wheelwrap,
 body.wide .tabbar,body.wide .hbTop,body.wide .gleg,body.wide .hbNote{display:none!important}
 body.wide .pane{padding:0}
 body.wide #pane-habit{padding:8px}
-body.wide .gname{font-size:15px;padding:12px 10px 12px 16px}
-body.wide .gname span{overflow:visible;white-space:normal}
-body.wide .gc{width:84px;font-size:20px}
-body.wide .gc.hd{font-size:13px}
-body.wide .gc.hd b{font-size:11px}
-body.wide .gstreak{width:84px;font-size:14px}
-body.wide .grow{min-height:52px}
+body.wide .gname{flex:1 1 auto;min-width:300px;font-size:15px;padding:12px 10px 12px 16px}
+body.wide .gname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.wide .gc{width:64px;font-size:19px}
+body.wide .gc.hd{font-size:12.5px}
+body.wide .gc.hd b{font-size:10px}
+body.wide .gstreak{width:62px;font-size:13.5px}
+body.wide .grow{min-height:48px}
 body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 2px}
+.wklg{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:10px}
+.wklg span{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--mu);font-weight:600}
+.wklg i{width:9px;height:9px;border-radius:3px;display:block}
 .hbNote{font-size:11px;color:var(--mu);text-align:center;margin-top:12px;line-height:1.5}
 .hbNote button{background:rgba(255,77,79,.1);border:1px solid rgba(255,77,79,.3);color:#ff7b7d;border-radius:11px;padding:9px 14px;font-size:11.5px;font-weight:600;margin-top:8px}
 </style>
@@ -549,6 +552,11 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 .dline{font-size:11.5px;line-height:1.6;color:#b9c2d0;padding:7px 0;border-bottom:1px solid #1d2430;display:flex;gap:8px}
 .dline:last-child{border-bottom:0}
 .dline b{color:#5c6679;flex:0 0 auto;font-size:10.5px;padding-top:2px}
+.dline span{flex:1;min-width:0}
+.dedit{flex:0 0 auto;background:var(--s2);border:1px solid var(--bd);color:var(--mu);border-radius:8px;padding:4px 7px;font-size:11px;align-self:flex-start}
+.dedit.del{color:#ff7b7d}
+.dline textarea{flex:1;background:var(--s2);border:1px solid #4a556b;border-radius:10px;padding:8px;font-size:12px;line-height:1.6;min-height:84px;resize:vertical}
+.dline .ok2{background:var(--tx);color:#0d1016;border:0;font-weight:700}
 .drow{display:flex;align-items:center;gap:9px;margin-bottom:10px}
 .drow .nmx{flex:1;font-size:12.5px;font-weight:600}
 .drow .nmx small{display:block;color:var(--mu);font-size:10.5px;font-weight:500;margin-top:2px}
@@ -620,6 +628,7 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 
   <div class="vsec">
     <h3>Câu thông báo mặc định</h3>
+    <div class="vstat" id="msgSaved" style="text-align:left;margin:0 0 10px">Gõ tới đâu app tự lưu tới đó, không cần bấm nút nào.</div>
     <div id="msgList"></div>
     <button class="reset" id="msgReset" type="button">Khôi phục toàn bộ câu mặc định</button>
   </div>
@@ -654,9 +663,11 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 .quadpick button{background:var(--s2);border:1.5px solid var(--bd);border-radius:13px;padding:11px 9px;text-align:left;color:var(--mu);line-height:1.3}
 .quadpick button .sy{font-size:16px;font-weight:800;letter-spacing:1px;display:block;margin-bottom:3px}
 .quadpick button .tx{font-size:11px;font-weight:600;display:block}
-.mins-row{display:flex;gap:7px;align-items:center}
+.mins-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
 .mins-row .inp{width:84px;text-align:center;font-variant-numeric:tabular-nums}
-.quick{display:flex;gap:6px;flex-wrap:wrap}
+.quick{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.quick.ten{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;flex:1 0 100%;margin-top:7px}
+.quick.ten button{padding:9px 0;font-size:12px}
 .quick button{background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--mu);font-weight:600}
 .quick button.on{background:var(--tx);color:#0d1016;border-color:var(--tx)}
 .toggle{display:flex;align-items:center;gap:10px;background:var(--s2);border:1px solid var(--bd);border-radius:12px;padding:10px 12px}
@@ -708,7 +719,7 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
   <input class="inp" id="fFx" type="time" value="08:00" style="margin-top:8px;display:none">
   <div id="fPomWrap" style="display:none">
     <span class="lb">Chu kỳ Pomodoro</span>
-    <div class="toggle"><div><div class="tt">Làm 25 phút · nghỉ 5 phút</div><div class="ts">Nghỉ dài 15 phút sau mỗi 4 chu kỳ</div></div>
+    <div class="toggle"><div><div class="tt">Chia thành chu kỳ Pomodoro</div></div>
       <button class="sw" id="fPomSw" type="button"></button></div>
   </div>
   <span class="lb">Lặp lại</span>
@@ -811,14 +822,14 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 
 <style>
 .tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:460px;background:rgba(13,16,22,.92);backdrop-filter:blur(14px);border-top:1px solid var(--bd);display:flex;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
-.tabbar button{flex:1;background:none;border:0;padding:9px 0 10px;color:var(--mu);font-size:10px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabbar button{flex:1;background:none;border:0;padding:8px 0 9px;color:var(--mu);font-size:9.5px;font-weight:600;line-height:1.25;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
 .tabbar button b{font-size:17px;font-weight:400;line-height:1}
 .tabbar button[aria-selected=true]{color:var(--tx)}
 </style>
 <nav class="tabbar" role="tablist">
   <button role="tab" aria-selected="true" data-tab="today"><b>◴</b>Hôm nay</button>
-  <button role="tab" aria-selected="false" data-tab="habit"><b>✓</b>Theo dõi</button>
-  <button role="tab" aria-selected="false" data-tab="stat"><b>◍</b>Thống kê</button>
+  <button role="tab" aria-selected="false" data-tab="stat"><b>◍</b>Thống kê<br>ngày</button>
+  <button role="tab" aria-selected="false" data-tab="habit"><b>✓</b>Theo dõi<br>tuần</button>
   <button role="tab" aria-selected="false" data-tab="dharma"><b>☸</b>Lời Pháp</button>
   <button role="tab" aria-selected="false" data-tab="set"><b>⚙</b>Cài đặt</button>
 </nav>
@@ -988,6 +999,9 @@ function showsOn(i,d){
   if(i.rep==='except') return !(i.ex||[]).includes(d);
   return false;
 }
+(function clearFakeHistory(){        /* bản cũ từng tạo dữ liệu mẫu — xoá sạch */
+  if(state.seeded){ state.hist={}; state.seeded=false; try{save();}catch(_){}}
+})();
 (function dedupe(){
   const seen=new Set(), out=[];
   for(const i of state.items){ if(i&&i.id&&!seen.has(i.id)){ seen.add(i.id); out.push(i); } }
@@ -1245,8 +1259,9 @@ function renderDharma(){
       <div class="drow"><div class="nmx">Khung giờ đọc</div>
         <input type="time" id="dFrom" value="${D.from}"><span style="color:var(--mu)">→</span><input type="time" id="dTo" value="${D.to}"></div>
       <button class="perm" id="dPick" type="button">📄 Tải file .txt lời pháp lên</button>
+      <button class="perm" id="dSave" type="button">⬇ Tải xuống file đã lưu mới nhất</button>
       <input type="file" id="dFile" accept=".txt,text/plain" style="display:none">
-      <div class="vstat" style="text-align:left">Đang dùng: <b>${esc(D.name||'(chưa đặt tên)')}</b> · <b>${D.lines.length}</b> đoạn</div>
+      <div class="vstat" id="dStat" style="text-align:left">Đang dùng: <b>${esc(D.name||'(chưa đặt tên)')}</b> · <b>${D.lines.length}</b> đoạn</div>
     </div>
     <div class="dsec">
       <h3>Lịch đọc hôm nay · ${doneN}/${slots.length}</h3>
@@ -1258,7 +1273,10 @@ function renderDharma(){
     </div>
     <div class="dsec">
       <h3>Nội dung đang nạp (${D.lines.length} đoạn)</h3>
-      <div class="dlist">${D.lines.map((l,k)=>`<div class="dline"><b>${k+1}.</b><span>${esc(l)}</span></div>`).join('')}</div>
+      <div class="vstat" style="text-align:left;margin:0 0 8px">Sửa xong bấm <b>Lưu</b>, app ghi thẳng vào nội dung đang dùng.</div>
+      <div class="dlist">${D.lines.map((l,k)=>`<div class="dline" data-k="${k}"><b>${k+1}.</b><span>${esc(l)}</span>
+        <button class="dedit" data-edit="${k}" type="button">✎</button><button class="dedit del" data-del="${k}" type="button">🗑</button></div>`).join('')}</div>
+      <button class="perm" id="dAdd" type="button" style="margin-top:9px">＋ Thêm đoạn mới</button>
     </div>`;
   const $=i=>document.getElementById(i);
   $('dOn').addEventListener('click',()=>{D.on=!D.on;save();renderDharma();LOG('INFO','Lời Pháp: '+(D.on?'BẬT':'TẮT'));});
@@ -1279,6 +1297,30 @@ function renderDharma(){
     rd.onerror=()=>LOG('ERROR','Không đọc được file lời pháp');
     rd.readAsText(f,'utf-8');
     e.target.value='';
+  });
+  $('dSave').addEventListener('click',()=>{
+    const txt=D.lines.join('\n'), nm=(D.name||'loi-phap').replace(/\.txt$/i,'').replace(/[^\p{L}\p{N} _-]/gu,'')+'.txt';
+    if(BR&&BR.saveAs){ try{ BR.saveAs(txt,nm,'text/plain'); $('dStat').innerHTML='Đang mở chỗ chọn nơi lưu…'; }catch(e){ $('dStat').textContent='Lưu lỗi: '+(e.message||e); } return; }
+    navigator.clipboard.writeText(txt).then(()=>$('dStat').textContent='Bản web không ghi file — đã chép toàn bộ nội dung vào bộ nhớ tạm.')
+      .catch(e=>$('dStat').textContent='Không lưu được: '+(e.message||e));
+  });
+  $('dAdd').addEventListener('click',()=>{ D.lines.push('Đoạn mới — bấm ✎ để sửa'); save(); renderDharma(); });
+  el.querySelector('.dlist').addEventListener('click',ev=>{
+    const dl=ev.target.closest('[data-del]');
+    if(dl){ const k=Number(dl.dataset.del);
+      if(dl.dataset.ok!=='1'){dl.dataset.ok='1';dl.textContent='chắc?';return;}
+      D.lines.splice(k,1); save(); makeDharmaPlan(); renderDharma(); LOG('INFO','Xoá 1 đoạn lời pháp'); return; }
+    const ed=ev.target.closest('[data-edit]');
+    if(ed){
+      const k=Number(ed.dataset.edit), row=ed.closest('.dline');
+      row.innerHTML='<b>'+(k+1)+'.</b><textarea>'+esc(D.lines[k])+'</textarea>'
+        +'<button class="dedit ok2" data-ok="'+k+'" type="button">Lưu</button>'
+        +'<button class="dedit" data-cancel="1" type="button">✕</button>';
+      row.querySelector('textarea').focus(); return; }
+    const okb=ev.target.closest('[data-ok]');
+    if(okb){ const k=Number(okb.dataset.ok), v=okb.closest('.dline').querySelector('textarea').value.trim();
+      if(v) D.lines[k]=v; save(); renderDharma(); LOG('INFO','Sửa đoạn lời pháp #'+(k+1)); return; }
+    if(ev.target.closest('[data-cancel]')){ renderDharma(); }
   });
   $('dRe').addEventListener('click',()=>{makeDharmaPlan();renderDharma();});
   $('dNow').addEventListener('click',()=>{
@@ -1667,7 +1709,7 @@ function renderList(){
     if(i.pom&&segs.length>1){
       const nw=segs.filter(x=>x[0]==='w').length;
       pom=`<div class="pom"><div class="pombar">${segs.map(([t,m])=>`<i style="width:${(m/i.m*100).toFixed(2)}%;background:${t==='w'?c.c:'#3a4356'}"></i>`).join('')}</div>
-        <div class="pomtx">${nw} pomodoro · ${POM.w}p làm / ${POM.b}p nghỉ · dài ${POM.lb}p sau ${POM.every}</div></div>`;
+        <div class="pomtx">${nw} pomodoro</div></div>`;
     }
     const fxTag=i.fx?`<div class="${late?'late':'fx'}">🔒 ${esc(i.fx)}${late?' · trễ':''}</div>`
       :(r.pushed?`<div class="late">đã đẩy · ưu tiên ${r.rank}</div>`:'');
@@ -1748,8 +1790,16 @@ function renderHabit(){
       <span style="color:#3a4356">–</span><b>chưa có dữ liệu</b>
       <span style="color:#2b3240">·</span><b>ngày không lặp</b></div>
     <div class="hbNote">Ô chỉ được tích khi bạn thật sự bấm Hoàn thành hoặc Huỷ. Ngày chưa có dữ liệu để trống.</div>
-    <div class="shead" style="margin-top:20px">Khối lượng mỗi ngày trong tuần</div><div id="weekBox"></div>`;
+    <div class="shead" style="margin-top:20px">Phân loại hoàn thành trong tuần</div>
+    <div class="wklg" id="weekLegend"></div><div id="weekBox"></div>
+    <button class="reset" id="hbWipe" type="button" style="margin-top:14px">🗑 Xoá toàn bộ dữ liệu theo dõi</button>`;
 
+  const hw=document.getElementById('hbWipe');
+  if(hw) hw.addEventListener('click',e=>{
+    const b=e.target;
+    if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Xoá hết ✓ và ✗ đã ghi — chạm lại để xác nhận';return;}
+    state.hist={}; state.seeded=false; save(); render();
+    LOG('INFO','Đã xoá toàn bộ dữ liệu theo dõi');});
   const hr=document.getElementById('hbRot');
   if(hr) hr.addEventListener('click',()=>{
     landscape=!landscape;
@@ -1763,11 +1813,20 @@ function renderHabit(){
 function seedHistory(){ /* không tạo dữ liệu mẫu nữa — bảng chỉ hiện đúng những gì bạn đã làm */ }
 function renderWeek(){
   const box=document.getElementById('weekBox'); if(!box) return;
-  box.innerHTML=[1,2,3,4,5,6,0].map(d=>{
-    const it=onDay(d),tot=it.reduce((s,i)=>s+Number(i.m),0);
-    const st=it.map(i=>`<i style="background:${CATof(i.k).c};width:${(i.m/Math.max(tot,1)*100).toFixed(2)}%"></i>`).join('');
-    return `<div class="day${d===todayDow?' now':''}"><div class="top"><span class="nm">${DOW[d]}${d===todayDow?' · hôm nay':''}</span>
-      <span class="tg">${it.length} thẻ · ${dur(tot)}</span></div><div class="stack">${st}</div></div>`;}).join('');
+  const days=weekDays(), used=new Set();
+  box.innerHTML=days.map(day=>{
+    const it=onDay(day.dow).filter(i=>histOn(day.key)[i.id]==='done');
+    const tot=it.reduce((s,i)=>s+Number(i.m),0);
+    it.forEach(i=>used.add(i.k));
+    const st=it.map(i=>`<i style="background:${CATof(i.k).c};width:${(i.m/Math.max(tot,1)*100).toFixed(2)}%" title="${esc(CATof(i.k).n)}"></i>`).join('');
+    return `<div class="day${day.key===d10()?' now':''}"><div class="top">
+      <span class="nm">${DOW[day.dow]}${day.key===d10()?' · hôm nay':''}</span>
+      <span class="tg">${it.length?it.length+' việc xong · '+dur(tot):'chưa xong việc nào'}</span></div>
+      <div class="stack">${st}</div></div>`;}).join('');
+  const lg=document.getElementById('weekLegend');
+  if(lg) lg.innerHTML=allCats().filter(c=>used.has(c.k))
+    .map(c=>`<span><i style="background:${c.c}"></i>${esc(c.n)}</span>`).join('')
+    ||'<span style="color:#5c6679">Tuần này chưa có việc nào hoàn thành.</span>';
 }
 function renderStat(){
   const items=visible(),cats=allCats(),tot={};
@@ -1860,15 +1919,15 @@ function paintForm(){
   document.getElementById('fUnitWrap').style.display=isCv?'block':'none';
   document.getElementById('uMin').classList.toggle('on',form.unit==='min');
   document.getElementById('uPom').classList.toggle('on',form.unit==='pom');
-  document.getElementById('fMinsLb').textContent=form.unit==='pom'?'Số pomodoro (25 phút mỗi cái)':'Thời gian chạy (phút)';
-  document.getElementById('fQuick').innerHTML=quickVals().map(m=>`<button type="button" data-m="${m}">${m}</button>`).join('');
+  document.getElementById('fMinsLb').textContent=form.unit==='pom'?'Số pomodoro':'Thời gian chạy (phút)';
+  const qk=document.getElementById('fQuick');
+  qk.className='quick'+(form.unit==='pom'?' ten':'');
+  qk.innerHTML=quickVals().map(m=>`<button type="button" data-m="${m}">${m}</button>`).join('');
   const val=form.unit==='pom'?form.pn:form.m;
   document.getElementById('fMins').value=val;
   document.getElementById('fMins').max=form.unit==='pom'?20:1440;
   document.querySelectorAll('#fQuick button').forEach(b=>b.classList.toggle('on',Number(b.dataset.m)===Number(val)));
-  document.getElementById('fCalc').textContent=form.unit==='pom'
-    ? form.pn+' pomodoro = '+pomTotal(form.pn)+' phút (gồm cả giờ nghỉ)'
-    : (isCv&&form.pom? 'Chia được '+segsOf({pom:true,m:form.m}).filter(x=>x[0]==='w').length+' chu kỳ pomodoro':'');
+  document.getElementById('fCalc').textContent=form.unit==='pom'? form.pn+' pomodoro = '+pomTotal(form.pn)+' phút':'';
   document.getElementById('fFxSw').classList.toggle('on',!!form.fx);
   document.getElementById('fFx').style.display=form.fx?'block':'none';
   if(form.fx) document.getElementById('fFx').value=form.fx;
@@ -1914,7 +1973,7 @@ function detClean(d){
   return (d.one||'').trim()?{mode:'one',one:d.one}:undefined;
 }
 function openSheet(item){
-  editing=item||null;touchedQ=!!item;
+  editing=item||null;touchedQ=false;
   const c=item?CATof(item.k):CATof('cv');
   const dt=item&&item.det?{mode:item.det.mode||'one',one:item.det.one||'',days:{...(item.det.days||{})}}:{mode:'one',one:'',days:{}};
   form=item?{k:item.k,m:item.m,pn:item.pn||0,unit:item.pn?'pom':'min',q:item.q||c.q||4,rep:item.rep,ex:(item.ex||[]).slice(),fx:item.fx||null,pom:!!item.pom,det:dt,detDow:todayDow}
@@ -1941,7 +2000,7 @@ document.getElementById('scrim').addEventListener('click',closeSheet);
 document.getElementById('fCats').addEventListener('click',e=>{
   const b=e.target.closest('[data-k]');if(!b)return;
   form.k=b.dataset.k;const c=CATof(form.k);
-  if(!touchedQ) form.q=c.q||4;
+  if(!touchedQ) form.q=c.q||4;          /* chưa tự chọn ô nào thì nhảy theo phân loại */
   if(form.k!=='cv') form.unit='min';
   paintForm();});
 document.getElementById('fQuad').addEventListener('click',e=>{
@@ -1956,7 +2015,7 @@ document.getElementById('fMins').addEventListener('input',e=>{
   const v=Number(e.target.value)||0;
   if(form.unit==='pom'){form.pn=Math.max(1,Math.min(20,v));form.m=pomTotal(form.pn);}
   else form.m=Math.max(1,Math.min(1440,v));
-  document.getElementById('fCalc').textContent=form.unit==='pom'?form.pn+' pomodoro = '+form.m+' phút (gồm cả giờ nghỉ)':'';
+  document.getElementById('fCalc').textContent=form.unit==='pom'?form.pn+' pomodoro = '+form.m+' phút':'';
   document.querySelectorAll('#fQuick button').forEach(b=>b.classList.toggle('on',Number(b.dataset.m)===(form.unit==='pom'?form.pn:form.m)));});
 document.getElementById('fFxSw').addEventListener('click',()=>{form.fx=form.fx?null:(document.getElementById('fFx').value||'08:00');paintForm();});
 document.getElementById('fFx').addEventListener('change',e=>{form.fx=e.target.value||null;});
@@ -2267,7 +2326,12 @@ function paintMsgs(){
     `<div class="msg"><div class="k">${esc(label)}</div><textarea data-msg="${k}" rows="2">${esc(state.msg[k]!=null?state.msg[k]:DEFMSG[k])}</textarea></div>`).join('');
 }
 document.getElementById('msgList').addEventListener('input',e=>{
-  const t=e.target.closest('[data-msg]');if(!t)return;state.msg[t.dataset.msg]=t.value;save();});
+  const t=e.target.closest('[data-msg]');if(!t)return;
+  state.msg[t.dataset.msg]=t.value;save();
+  const m=document.getElementById('msgSaved');
+  if(m){ m.innerHTML='<b style="color:#5fd97f">✓ Đã lưu</b> — gõ tới đâu app tự lưu tới đó.';
+    clearTimeout(window._msgT); window._msgT=setTimeout(()=>{m.textContent='Gõ tới đâu app tự lưu tới đó, không cần bấm nút nào.';},2500); }
+});
 document.getElementById('msgReset').addEventListener('click',e=>{
   const b=e.target;
   if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Chắc chưa? Chạm lại để khôi phục';return;}
