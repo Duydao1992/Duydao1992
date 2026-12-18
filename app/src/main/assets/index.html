@@ -367,6 +367,8 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .pribtn.on{border-color:#6b5a1e;background:rgba(240,196,25,.09);color:var(--gold)}
 .pribtn.off{border-color:#2d5c7a;background:rgba(90,170,255,.09);color:#8ab4ff}
 .pno{color:#8ab4ff;font-weight:700;font-size:12.5px}
+.chip.cut{color:#e9c44a;border-color:rgba(233,196,74,.35);background:rgba(233,196,74,.1)}
+.chip.cut{color:#e9c44a;border-color:rgba(233,196,74,.35);background:rgba(233,196,74,.1)}
 .chip.cont{color:#8ab4ff;border-color:rgba(138,180,255,.35);background:rgba(138,180,255,.1)}
 .ckhead{font-size:11px;font-weight:800;letter-spacing:.4px;color:var(--mu);margin:0 0 8px}
 .ckr{display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;background:var(--s2);border:1px solid var(--bd);
@@ -1172,13 +1174,15 @@ function schedule(items){
   /* 1. giờ theo kế hoạch gốc — chạy lại được sau khi tạm gác bớt việc */
   const MINPART=15;                 /* phần đầu phải đáng làm: ít nhất 15 phút */
   const MINTAIL=GAP;                /* phần đuôi chỉ cần từ 5 phút trở lên */
+  const trim={};
+  const mOf=i=>Math.max(1,(Number(i.m)||0)-(trim[i.id]||0));
   const buildPlan=(skip)=>{
   let t=0; const plan={}, part2={};
   const used=items.filter(i=>i.fx&&!isPlanCard(i)&&!skip.has(i.id))
-    .map(i=>({s:offOf(i.fx),e:offOf(i.fx)+Number(i.m)}));
+    .map(i=>({s:offOf(i.fx),e:offOf(i.fx)+mOf(i)}));
   for(const i of items){
     if(skip.has(i.id)) continue;
-    let st,en, m=Number(i.m)||0, p1=null;
+    let st,en, m=mOf(i), p1=null;
     if(run&&run.id===i.id){                 /* thẻ đang chạy: bắt đầu từ bây giờ, còn bao nhiêu tính bấy nhiêu */
       st=Math.round(N); m=Math.max(1,Math.round(remainSec()/60));
       const conf=used.filter(b=>st<b.e&&st+m>b.s);
@@ -1219,7 +1223,9 @@ function schedule(items){
       if(p1) part2[i.id]={st,en};
       continue;
     }
-    plan[i.id]={st,en}; t=Math.max(t,en+GAP);
+    if(p1){ plan[i.id]={st:p1.s,en:p1.e}; part2[i.id]={st,en}; }
+    else   { plan[i.id]={st,en}; }
+    t=Math.max(t,en+GAP);
   }
   return {plan,part2};
   };
@@ -1228,18 +1234,27 @@ function schedule(items){
   const endOf=(P,id)=>Math.max(P.plan[id]?P.plan[id].en:0,P.part2[id]?P.part2[id].en:0);
   const canDrop=i=>!i.fx&&!isPlanCard(i)&&!stOf(i.id)&&!(run&&run.id===i.id);
   const needMin=()=>{const L=items.filter(i=>!drop.has(i.id));
-    return L.reduce((a,i)=>a+(Number(i.m)||0),0)+GAP*Math.max(0,L.length-1);};
+    return L.reduce((a,i)=>a+mOf(i),0)+GAP*Math.max(0,L.length-1);};
   let PL=buildPlan(drop);
-  for(let guard=0;guard<40;guard++){
-    const over=items.some(i=>!drop.has(i.id)&&PL.plan[i.id]&&endOf(PL,i.id)>1440)
-            || needMin()>1440;                  /* tổng giờ trong ngày cũng không được vượt 24h */
-    if(!over) break;
+  const posMin=()=>{let mx=0;
+    for(const i of items){ if(drop.has(i.id)||!PL.plan[i.id]) continue;
+      const e=endOf(PL,i.id); if(e>mx) mx=e; }
+    return Math.max(0,Math.round(mx-1440));};
+  for(let guard=0;guard<120;guard++){
+    const over=Math.max(Math.round(needMin()-1440),posMin());   /* thiếu bao nhiêu phút */
+    if(over<=0) break;
     const cand=items.filter(i=>!drop.has(i.id)&&canDrop(i)&&PL.plan[i.id]);
     if(!cand.length) break;
-    cand.sort((a,b)=>((b.q||4)-(a.q||4))||(Number(b.m)-Number(a.m)));
-    drop.add(cand[0].id);
+    cand.sort((a,b)=>((b.q||4)-(a.q||4))||(mOf(b)-mOf(a)));   /* ít quan trọng nhất, dài nhất */
+    const c=cand[0], room=mOf(c)-MINPART;
+    if(over>0&&room>0){                       /* RÚT bớt trước, vẫn giữ tối thiểu 15 phút */
+      trim[c.id]=(trim[c.id]||0)+Math.min(over,room);
+    } else {
+      drop.add(c.id);                         /* rút không đủ thì mới tạm gác hẳn */
+    }
     PL=buildPlan(drop);
   }
+  trimmedList=Object.keys(trim).filter(id=>!drop.has(id)).map(id=>({t:(items.find(x=>x.id===id)||{}).t||"",p:trim[id]}));
   const plan=PL.plan, part2=PL.part2;
   droppedCount=drop.size;
 
@@ -1329,6 +1344,7 @@ function schedule(items){
   if(state.autoP===false){
     for(const r of rows){
       const q=plan[r.i.id]; if(q){ r.st=q.st; r.en=q.en; }
+      if(trim[r.i.id]) r.trim=trim[r.i.id];
       r.late=false; r.pushed=false; r.rank=-1;
       if(r.miss===2) r.miss=0;                      /* không còn khái niệm hết giờ trong ngày */
     }
@@ -1376,7 +1392,7 @@ function schedule(items){
   overflowCount=rows.filter(r=>r.en>1440&&!r.drop).length;
   return rows;
 }
-let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0;
+let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
@@ -2140,7 +2156,10 @@ function renderList(){
     const msgs=[];
     if(overflowMin>0) msgs.push('⛔ Lịch hôm nay cần '+dur(1440+overflowMin)+' (đã tính '+GAP
       +' phút nghỉ giữa mỗi thẻ) — vượt 24 giờ '+dur(overflowMin)+'. Anh bớt hoặc rút ngắn bớt thẻ nha.');
-    if(droppedCount>0) msgs.push('⏸ Hết giờ trong ngày — em tạm gác '+droppedCount
+    if(trimmedList.length) msgs.push('✂ Thiếu giờ — em rút tạm '
+      +trimmedList.map(x=>'<b>'+x.p+' phút</b> của “'+esc(x.t)+'”').join(', ')
+      +' (ít quan trọng nhất). Dư giờ trở lại em trả về như cũ.');
+    if(droppedCount>0) msgs.push('⏸ Rút không đủ — em tạm gác hẳn '+droppedCount
       +' việc ít quan trọng nhất (gạch ngang ở cuối danh sách). Khi dư giờ trở lại em tự phục hồi.');
     if(overflowCount>0) msgs.push('⚠ '+overflowCount+' việc không còn chỗ trong hôm nay, đã đánh dấu “quá 24h”.');
     if(lateCount>1&&state.autoP!==false) msgs.push('⚡ '+lateCount
@@ -2149,7 +2168,7 @@ function renderList(){
     note.innerHTML=msgs.join('<br><br>');
   }
   box.innerHTML=rows.map((r,idx)=>{
-    const {i,st,en,late,status,miss,clash,part,parts,pmin,drop:dropped}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
+    const {i,st,en,late,status,miss,clash,part,parts,pmin,drop:dropped,trim:cut}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
     const hot=!fin&&!isRun&&i.fx&&N>=offOf(i.fx)-1&&N<offOf(i.fx)+Math.max(5,Number(i.m));
     const g=Math.round(r.gap||0);
     const restRow=idx===0?'' : (g<=0 ? ''
@@ -2176,7 +2195,7 @@ function renderList(){
         <div class="slot">${dropped?'<div class="late">⏸ tạm gác</div>':`${late&&!fin?'<span class="bu">làm bù</span> ':''}${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${en>1440?'<div class="late">⚠ quá 24h</div>':''}`}${fxTag}</div>
         <div class="ttl">${tick}${isPlanCard(i)?'<span class="ptag">ĐẶC BIỆT</span>':''}${bang}${esc(i.t)}${part?` <span class="pno">(${part}/${parts})</span>`:''}</div>
         <div class="meta">${quadHtml(i)}<span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
-          <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+(part?pmin+' / '+i.m:i.m)+' phút'}</span>${part===2?'<span class="chip cont">↳ làm tiếp</span>':''}${(()=>{const L=ckLines(detOf(i,todayDow));if(!L.length)return '';
+          <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+(part?pmin+' / '+i.m:(cut?(i.m-cut)+' / '+i.m:i.m))+' phút'}</span>${part===2?'<span class="chip cont">↳ làm tiếp</span>':''}${cut?'<span class="chip cut">✂ rút '+cut+'p hôm nay</span>':''}${(()=>{const L=ckLines(detOf(i,todayDow));if(!L.length)return '';
   const d=ckCount(i.id,L.length);
   return `<button class="dbadge${d===L.length?' full':''}" data-det="${i.id}" type="button">📋 ${d}/${L.length}</button>`;})()}</div>
         ${clash?`<div class="clash">⚠ Lố ${clash.lo} phút — đè lên <b>${esc(clash.t)}</b> cố định ${esc(clash.fx)}</div>`:''}
