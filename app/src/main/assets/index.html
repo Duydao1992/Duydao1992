@@ -374,6 +374,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .grip{flex:0 0 auto;width:36px;display:flex;align-items:center;justify-content:center;color:#5c6679;font-size:17px;touch-action:none;cursor:grab;border-left:1px solid var(--bd)}
 .card.dragging{box-shadow:0 14px 34px rgba(0,0,0,.6);border-color:#4a556b;transform:scale(1.02);opacity:.97}
 .ph{border:1.5px dashed #3a4356;border-radius:var(--r);background:rgba(255,255,255,.02);margin:5px 0}
+.lateNote{background:rgba(240,196,25,.1);border:1px solid rgba(240,196,25,.4);color:#e9c44a;border-radius:12px;padding:9px 11px;font-size:11px;line-height:1.5;margin-bottom:10px;font-weight:600}
 .rest{font-size:10px;color:#5c6679;text-align:center;padding:5px 0;letter-spacing:.3px}
 .hint{font-size:11px;color:var(--mu);text-align:center;padding:9px 4px 2px;line-height:1.5}
 .empty{text-align:center;color:var(--mu);font-size:13px;padding:26px 10px}
@@ -383,6 +384,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 <div class="pane on" id="pane-today">
   <div id="questWrap"></div>
   <button class="addbtn" id="openAdd">+ Thêm công việc / thói quen</button>
+  <div id="lateNote" class="lateNote" style="display:none"></div>
   <div id="list"></div>
   <div class="hint" id="hint">Giữ <b>⠿</b> để kéo đổi vị trí · Chạm thẻ để sửa · Bấm <b>▶</b> để chạy</div>
 </div>
@@ -893,6 +895,11 @@ function showsOn(i,d){
   if(i.rep==='except') return !(i.ex||[]).includes(d);
   return false;
 }
+(function dedupe(){
+  const seen=new Set(), out=[];
+  for(const i of state.items){ if(i&&i.id&&!seen.has(i.id)){ seen.add(i.id); out.push(i); } }
+  if(out.length!==state.items.length){ state.items=out; }
+})();
 const onDay=d=>state.items.filter(i=>showsOn(i,d));
 const visible=()=>onDay(todayDow);
 
@@ -912,27 +919,70 @@ function segsOf(i){
 /* Việc xong trễ thì mọi việc sau bị đẩy lùi; việc có giờ cố định không bị đẩy.
    Giữa hai thẻ luôn chừa GAP phút nghỉ. */
 function schedule(items){
-  const N=nowMin(), out=[]; let t=startMin(), pushed=false;
+  const N=nowMin();
+
+  /* 1. giờ theo kế hoạch gốc, để biết việc nào đã trễ */
+  let t=startMin(); const plan={};
   for(const i of items){
-    const s=stOf(i.id), rec=state.rec.map[i.id];
-    let st,en,late=false;
-    if(s&&rec){ st=rec.s; en=rec.e; }
-    else if(run&&run.id===i.id){ st=run.startMin; en=N+remainSec()/60; }
-    else if(i.fx){
-      st=toMin(i.fx);                 /* neo cứng: không gì đẩy được */
-      late=(t>st);                    /* chỉ báo là việc trước đã lấn sang */
-      en=st+Number(i.m);
-    }
-    else{
-      let base=t;
-      if(base<N){ base=N; pushed=true; }
-      st=base; en=st+Number(i.m);
-    }
-    out.push({i,st,en,late,gap:Math.max(0,st-t),status:s,pushed:pushed&&!s&&!i.fx});
-    t=en+GAP;
+    const st8=stOf(i.id), rec=state.rec.map[i.id];
+    let st,en;
+    if(st8&&rec){ st=rec.s; en=rec.e; }
+    else if(i.fx){ st=toMin(i.fx); en=st+Number(i.m); }
+    else { st=t; en=st+Number(i.m); }
+    plan[i.id]={st,en}; t=en+GAP;
   }
-  return out;
+
+  /* 2. chia nhóm */
+  const fin=[],runs=[],anchor=[],late=[],soon=[];
+  for(const i of items){
+    const st8=stOf(i.id);
+    if(st8){ fin.push(i); continue; }
+    if(run&&run.id===i.id){ runs.push(i); continue; }
+    if(i.fx&&N<toMin(i.fx)+Number(i.m)){ anchor.push(i); continue; }   /* giờ cố định chưa qua */
+    (plan[i.id].st<N?late:soon).push(i);
+  }
+
+  /* 3. việc đã trễ: sắp theo mức ưu tiên
+        ★! → việc cố định quá giờ chưa xong → ★ → !x → xx            */
+  const rk=i=> i.q===1?0 : (i.fx?1 : (i.q===2?2 : (i.q===3?3:4)));
+  const pos=new Map(items.map((x,k)=>[x.id,k]));
+  late.sort((a,b)=>rk(a)-rk(b)||pos.get(a.id)-pos.get(b.id));
+  anchor.sort((a,b)=>toMin(a.fx)-toMin(b.fx));
+  lateCount=late.length;
+
+  /* 4. xếp giờ */
+  const rows=[], blocks=anchor.map(i=>({s:toMin(i.fx),e:toMin(i.fx)+Number(i.m)}));
+  for(const i of fin){
+    const r=state.rec.map[i.id]||{};
+    const st=r.s!=null?r.s:plan[i.id].st, en=r.e!=null?r.e:plan[i.id].en;
+    rows.push({i,st,en,late:false,gap:0,status:stOf(i.id),pushed:false,rank:-1});
+  }
+  let cur=startMin();
+  for(const i of runs){
+    const st=run.startMin, en=N+remainSec()/60;
+    rows.push({i,st,en,late:false,gap:0,status:null,pushed:false,rank:-1});
+    cur=en+GAP;
+  }
+  cur=Math.max(cur,N);
+  for(const i of anchor){
+    const st=toMin(i.fx);
+    rows.push({i,st,en:st+Number(i.m),late:cur>st,gap:0,status:null,pushed:false,rank:-1});
+  }
+  const place=(i,isLate,r)=>{
+    let st=cur, m=Number(i.m), g=0;
+    while(g++<30){ const hit=blocks.find(b=>st<b.e&&st+m>b.s); if(!hit) break; st=hit.e+GAP; }
+    rows.push({i,st,en:st+m,late:false,gap:0,status:null,pushed:isLate,rank:isLate?r:-1});
+    cur=st+m+GAP;
+  };
+  late.forEach((i,k)=>place(i,true,k+1));
+  soon.forEach(i=>place(i,false,-1));
+
+  rows.sort((a,b)=>a.st-b.st);
+  let prev=null;
+  for(const r of rows){ r.gap=prev==null?0:Math.max(0,r.st-prev); prev=r.en+GAP; }
+  return rows;
 }
+let lateCount=0;
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
@@ -1278,6 +1328,11 @@ function repLabel(i){
 function renderList(){
   const rows=schedule(visible()),box=document.getElementById('list'),N=nowMin();
   if(!rows.length){box.innerHTML='<div class="empty">Chưa có thẻ nào cho hôm nay.<br>Chạm “+ Thêm” để bắt đầu.</div>';document.getElementById('hint').style.display='none';return;}
+  const note=document.getElementById('lateNote');
+  if(note){
+    note.style.display=lateCount>1?'block':'none';
+    note.textContent='⚡ '+lateCount+' việc đã trễ — đã sắp lại theo mức ưu tiên: ★! → 🔒 quá giờ → ★ → !x → xx';
+  }
   box.innerHTML=rows.map((r,idx)=>{
     const {i,st,en,late,status}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
     const hot=!fin&&!isRun&&i.fx&&N>=toMin(i.fx)-1&&N<toMin(i.fx)+Math.max(5,Number(i.m));
@@ -1289,7 +1344,8 @@ function renderList(){
       pom=`<div class="pom"><div class="pombar">${segs.map(([t,m])=>`<i style="width:${(m/i.m*100).toFixed(2)}%;background:${t==='w'?c.c:'#3a4356'}"></i>`).join('')}</div>
         <div class="pomtx">${nw} pomodoro · ${POM.w}p làm / ${POM.b}p nghỉ · dài ${POM.lb}p sau ${POM.every}</div></div>`;
     }
-    const fxTag=i.fx?`<div class="${late?'late':'fx'}">🔒 ${esc(i.fx)}${late?' · trễ':''}</div>`:(r.pushed?'<div class="late">đã đẩy</div>':'');
+    const fxTag=i.fx?`<div class="${late?'late':'fx'}">🔒 ${esc(i.fx)}${late?' · trễ':''}</div>`
+      :(r.pushed?`<div class="late">đã đẩy · ưu tiên ${r.rank}</div>`:'');
     const repCls=i.rep==='week'?'rep on':(i.rep==='except'?'rep ex':'rep');
     const tick=status==='done'?'<span class="tick v">✓</span>':status==='cancel'?'<span class="tick x">✗</span>':'';
     const bang='';
