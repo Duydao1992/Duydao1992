@@ -1155,10 +1155,8 @@ function schedule(items){
   /* 1. giờ theo kế hoạch gốc, để biết việc nào đã trễ */
   let t=0; const plan={};
   for(const i of items){
-    const st8=stOf(i.id), rec=state.rec.map[i.id];
     let st,en;
-    if(st8&&rec){ st=rec.s; en=rec.e; }
-    else if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+Number(i.m); }
+    if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+Number(i.m); }
     else { st=t; en=st+Number(i.m); }
     plan[i.id]={st,en}; t=en+GAP;
   }
@@ -1200,10 +1198,9 @@ function schedule(items){
   /* 4. xếp giờ */
   const rows=[], blocks=anchor.map(i=>({s:offOf(i.fx),e:offOf(i.fx)+Number(i.m)}));
   for(const i of fin){
-    const r=state.rec.map[i.id]||{};
     let st,en;
     if(i.fx&&!isPlanCard(i)){ st=offOf(i.fx); en=st+Number(i.m); }   /* có mốc giờ -> đứng đúng mốc */
-    else { st=r.s!=null?r.s:plan[i.id].st; en=r.e!=null?r.e:plan[i.id].en; }
+    else { st=plan[i.id].st; en=plan[i.id].en; }                     /* không mốc -> theo thứ tự thẻ */
     rows.push({i,st,en,late:false,gap:0,status:stOf(i.id),pushed:false,rank:-1});
   }
   let cur=0;
@@ -1243,7 +1240,7 @@ function schedule(items){
   late.forEach((i,k)=>place(i,true,isPlanCard(i)?-1:k+1));
   soon.forEach(i=>place(i,false,-1));
 
-  rows.sort((a,b)=>a.st-b.st);
+  rows.sort((a,b)=>a.st-b.st || (pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));  /* trùng giờ -> theo thứ tự thẻ */
   let prev=null;
   for(const r of rows){ r.gap=prev==null?0:Math.max(0,r.st-prev); prev=r.en+GAP; }
   return rows;
