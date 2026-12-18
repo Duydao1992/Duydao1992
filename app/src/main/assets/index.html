@@ -396,8 +396,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .card .ttl{font-size:14.5px;font-weight:600;line-height:1.25;padding-right:104px;word-break:break-word}
 .tick{font-weight:800;margin-right:5px}
 .tick.v{color:var(--ok)}.tick.x{color:#ff7b7d}.tick.o{color:#7d8696}
-.card.over{opacity:.62;border-style:dashed}
-.card.over .bar{opacity:.5}
+.card.over{opacity:.5}
 .bang{display:inline-block;background:#ff4d4f;color:#fff;font-size:10.5px;font-weight:800;border-radius:5px;padding:0 5px;margin-right:5px;vertical-align:1px}
 .slot{position:absolute;top:9px;right:42px;max-width:128px;font-weight:600;font-size:10px;color:var(--mu);font-variant-numeric:tabular-nums;text-align:right;line-height:1.35}
 .slot .fx{color:#8ab4ff}.slot .late{color:#ff7b7d}.slot .nx{color:#7d8696}
@@ -1253,6 +1252,11 @@ function schedule(items){
     rows.sort((a,b)=>(pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
   }
   else rows.sort((a,b)=>a.st-b.st || (pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
+  for(const r of rows){                 /* đã qua giờ thực tế mà chưa làm -> ✗ và làm mờ */
+    if(r.status) continue;
+    if(run&&run.id===r.i.id) continue;
+    if(r.en<=N) r.miss=r.miss||1;
+  }
   let prev=null;
   for(const r of rows){ r.gap=prev==null?0:Math.max(0,r.st-prev); prev=r.en+GAP; }
   return rows;
@@ -2013,7 +2017,7 @@ function renderList(){
     return restRow+`<article class="card${isPlanCard(i)?' plan':''}${isRun?' run':''}${hot?' hot':''}${fin?' fin':''}${miss?' over':''}" data-id="${i.id}">
       <div class="bar" style="background:${c.c}"></div>
       <div class="body">
-        <div class="slot">${late&&!fin?'<span class="bu">làm bù</span> ':''}${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${miss?`<div class="late">✗ ${miss===1?'đã qua giờ':'không còn giờ trong ngày'}</div>`:''}${fxTag}</div>
+        <div class="slot">${late&&!fin?'<span class="bu">làm bù</span> ':''}${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${fxTag}</div>
         <div class="ttl">${tick}${isPlanCard(i)?'<span class="ptag">ĐẶC BIỆT</span>':''}${bang}${esc(i.t)}</div>
         <div class="meta">${quadHtml(i)}<span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
           <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+i.m+' phút'}</span>${(()=>{const L=ckLines(detOf(i,todayDow));if(!L.length)return '';
