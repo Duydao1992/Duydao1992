@@ -1251,9 +1251,10 @@ function schedule(items){
       r.late=false; r.pushed=false; r.rank=-1;
       if(r.miss===2) r.miss=0;                      /* không còn khái niệm hết giờ trong ngày */
     }
-    rows.sort((a,b)=>(pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
   }
-  else rows.sort((a,b)=>a.st-b.st || (pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
+  /* luôn hiện theo trục thời gian; thẻ không mốc giờ đã lấy giờ nối tiếp thẻ anh kéo nó xuống dưới,
+     nên xếp theo giờ cũng chính là giữ đúng thứ tự anh kéo */
+  rows.sort((a,b)=>a.st-b.st || (pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
   for(const r of rows){                 /* đã qua giờ thực tế mà chưa làm -> ✗ và làm mờ */
     if(r.status) continue;
     if(run&&run.id===r.i.id) continue;
