@@ -146,6 +146,13 @@ public class MainActivity extends AppCompatActivity {
             return Speaker.say(text, (float) vol, (float) rate, voice);
         }
         @JavascriptInterface public String voices() { return Speaker.voicesJson(); }
+        @JavascriptInterface public int alarmVol() { return Speaker.alarmVolPct(); }
+        @JavascriptInterface public void openSound() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)); }
+                catch (Throwable ignored) { }
+            } });
+        }
 
         @JavascriptInterface public void notify(String title, String body) {
             Intent it = new Intent(MainActivity.this, QuestService.class);

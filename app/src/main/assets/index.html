@@ -635,7 +635,8 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
     <div class="rng"><label>Âm lượng</label><input type="range" id="vVol" min="0" max="100" step="5"><b id="vVolN">90%</b></div>
     <div class="rng"><label>Tốc độ</label><input type="range" id="vRate" min="60" max="160" step="5"><b id="vRateN">1.0×</b></div>
     <button class="vtest" id="vTest" type="button">🔊 Nghe thử</button>
-    <div class="vstat" id="vStat">Chưa đọc lần nào.</div>
+    <div class="fxwarn" id="alvWarn" style="display:none"></div>
+  <div class="vstat" id="vStat">Chưa đọc lần nào.</div>
   </div>
 
   <div class="vsec">
@@ -2719,6 +2720,17 @@ document.getElementById('lockBtn').addEventListener('click',()=>{
 });
 
 /* ===================== CÀI ĐẶT ===================== */
+function paintAlarmVol(){
+  const el=document.getElementById('alvWarn'); if(!el) return;
+  let v=-1; try{ v=(BR&&BR.alarmVol)?BR.alarmVol():-1; }catch(e){}
+  if(v<0||v>=70){ el.style.display='none'; return; }
+  el.style.display='block';
+  el.innerHTML='🔊 Giọng đọc phát qua <b>loa báo thức</b> của máy, mức đang là <b>'+v+'%</b>.'
+    +' Kéo thanh trượt trong app không làm to hơn mức này.'
+    +'<br><button class="pbtn" id="alvGo" type="button" style="margin-top:8px">Mở cài đặt âm thanh của máy</button>';
+  const g=document.getElementById('alvGo');
+  if(g) g.onclick=()=>{ try{ BR.openSound(); }catch(e){} };
+}
 function paintVoice(){
   const v=state.voice;
   document.getElementById('vOn').classList.toggle('on',v.on);
@@ -2729,6 +2741,7 @@ function paintVoice(){
   document.getElementById('vEdgeVoice').style.display=v.engine==='edge'?'block':'none';
   document.getElementById('vVol').value=Math.round(v.vol*100);
   document.getElementById('vVolN').textContent=Math.round(v.vol*100)+'%';
+  paintAlarmVol();
   document.getElementById('vRate').value=Math.round(v.rate*100);
   document.getElementById('vRateN').textContent=v.rate.toFixed(1)+'×';
   document.getElementById('lockStat').textContent=state.lockPwd?'Đã đặt mật khẩu ('+state.lockPwd.length+' ký tự).':'Chưa đặt mật khẩu.';
