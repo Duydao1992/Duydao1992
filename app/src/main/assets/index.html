@@ -1232,8 +1232,9 @@ function schedule(items){
     }
     if(p1){ plan[i.id]={st:p1.s,en:p1.e}; part2[i.id]={st,en}; }
     else   { plan[i.id]={st,en}; }
-    /* thẻ KHOÁ GIỜ không được kéo con trỏ: thẻ sau nó vẫn lấp được chỗ trống phía trước */
-    if(!laKhoa) t=Math.max(t,(p1?p1.e:en)+GAP);
+    /* thẻ xếp sau thẻ khoá trong danh sách thì phải nằm sau nó — kéo thả mới có tác dụng.
+       Chỗ trống trước thẻ khoá do luật cắt sát khe lấp, không phải do đảo thứ tự. */
+    t=Math.max(t,(p1?p1.e:en)+GAP);
   }
   return {plan,part2};
   };
@@ -2169,11 +2170,11 @@ let hideDone=false;
 function renderList(){
   if(dragging) return;                 /* đang kéo thẻ: không vẽ lại, tránh nhân đôi thẻ */
   const all=schedule(visible()),box=document.getElementById('list'),N=nowMin();
-  const nDone=all.filter(r=>r.status).length;
+  const nDone=all.filter(r=>(r.status||r.miss)&&r.part!==2).length;   /* ✓ xong, ✗ huỷ và ✗ đã qua giờ */
   const hb=document.getElementById('hideDone');
   if(hb){ hb.style.display=nDone?'block':'none';
-    hb.textContent=(hideDone?'👁 Hiện lại ':'🙈 Ẩn ')+nDone+' việc đã xong'; }
-  const rows=hideDone?all.filter(r=>!r.status):all;
+    hb.textContent=(hideDone?'👁 Hiện lại ':'🙈 Ẩn ')+nDone+' việc đã xong / đã qua'; }
+  const rows=hideDone?all.filter(r=>!(r.status||r.miss)):all;
   if(!rows.length){box.innerHTML='<div class="empty">Chưa có thẻ nào cho hôm nay.<br>Chạm “+ Thêm” để bắt đầu.</div>';document.getElementById('hint').style.display='none';return;}
   const note=document.getElementById('lateNote');
   if(note){
