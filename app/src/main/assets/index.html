@@ -1174,67 +1174,70 @@ function schedule(items){
   /* 1. giờ theo kế hoạch gốc — chạy lại được sau khi tạm gác bớt việc */
   const MINPART=15;                 /* phần đầu phải đáng làm: ít nhất 15 phút */
   const MINTAIL=GAP;                /* phần đuôi chỉ cần từ 5 phút trở lên */
-  const trim={}, reloc={};
+  const trim={};
   const mOf=i=>Math.max(1,(Number(i.m)||0)-(trim[i.id]||0));
-  const fixAt=i=>reloc[i.id]!=null?reloc[i.id]:(i.fx&&!isPlanCard(i)?offOf(i.fx):null);
   const buildPlan=(skip)=>{
   let t=0; const plan={}, part2={};
-  const used=items.filter(i=>!skip.has(i.id)&&fixAt(i)!=null)
-    .map(i=>({s:fixAt(i),e:fixAt(i)+mOf(i)}));
+  const used=items.filter(i=>i.fx&&!isPlanCard(i)&&!skip.has(i.id))
+    .map(i=>({s:offOf(i.fx),e:offOf(i.fx)+mOf(i),id:i.id}));
+  /* giữ chỗ cho thẻ ĐANG CHẠY ngay từ đầu, để thẻ đứng trước nó trong danh sách còn biết mà tránh */
+  if(run&&!skip.has(run.id)&&items.some(i=>i.id===run.id))
+    used.push({s:Math.round(N),e:Math.round(N)+Math.max(1,Math.round(remainSec()/60)),id:run.id});
   for(const i of items){
     if(skip.has(i.id)) continue;
-    let st,en, m=mOf(i), p1=null;
+    let st,en, m=mOf(i), p1=null, laKhoa=false;
     if(run&&run.id===i.id){                 /* thẻ đang chạy: bắt đầu từ bây giờ, còn bao nhiêu tính bấy nhiêu */
       st=Math.round(N); m=Math.max(1,Math.round(remainSec()/60));
+      { const k=used.findIndex(b=>b.id===i.id); if(k>=0) used.splice(k,1); }  /* bỏ chỗ giữ tạm */
       const conf=used.filter(b=>st<b.e&&st+m>b.s);
       if(conf.length){
         const first=conf.reduce((a,b)=>b.s<a.s?b:a);
         const room=Math.round(first.s-st);
         if(room>=MINPART&&m-room>=MINTAIL){  /* cắt: chạy sát giờ thẻ khoá, phần còn lại làm sau */
-          p1={s:st,e:first.s}; used.push({s:p1.s,e:p1.e});
+          p1={s:st,e:first.s}; used.push({s:p1.s,e:p1.e,id:i.id});
           m-=room; st=first.e+GAP;
           let g2=0;
-          while(g2++<200){ const c2=used.filter(b=>st<b.e&&st+m>b.s); if(!c2.length) break;
+          while(g2++<200){ const c2=used.filter(b=>b.id!==i.id&&st<b.e&&st+m>b.s); if(!c2.length) break;
             st=c2.reduce((a,b)=>b.e>a.e?b:a).e+GAP; }
         }
       }
-      en=st+m; used.push({s:p1?p1.s:st,e:en});
+      en=st+m; used.push({s:st,e:en,id:i.id});
     }
-    else if(reloc[i.id]!=null){ st=reloc[i.id]; en=st+m; }   /* đã dời vào chỗ trống */
-    else if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; }
+    else if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; laKhoa=true; }
     else {
-      st=t;
+      st=t; if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER));
       const from0=t;                 /* nhớ chỗ đang rảnh, để việc ngắn phía sau còn lấp vào */
       let g=0;                       /* né thẻ cố định lẫn thẻ đã xếp; khe vừa thì cắt đôi */
       while(g++<200){
-        const conf=used.filter(b=>st<b.e&&st+Math.max(m,1)>b.s);
+        const conf=used.filter(b=>b.id!==i.id&&st<b.e&&st+Math.max(m,1)>b.s);
         if(!conf.length) break;
         const first=conf.reduce((a,b)=>b.s<a.s?b:a);    /* khối chắn SỚM NHẤT */
         const last=conf.reduce((a,b)=>b.e>a.e?b:a);
         const room=Math.round(first.s-st);
         if(!p1&&room>=MINPART&&m-room>=MINTAIL){        /* phần 1 lấp đúng khe trước thẻ khoá */
-          p1={s:st,e:first.s}; used.push({s:p1.s,e:p1.e});
+          p1={s:st,e:first.s}; used.push({s:p1.s,e:p1.e,id:i.id});
           m-=room; st=first.e+GAP; continue;
         }
         st=last.e+GAP;
       }
-      en=st+m; used.push({s:st,e:en});
+      en=st+m; used.push({s:st,e:en,id:i.id});
       /* xếp liền mạch thì dời con trỏ; bị nhảy xa thì GIỮ NGUYÊN để việc ngắn phía sau lấp khe */
-      if(p1||st<=from0+0.5) t=en+GAP;
+      if(p1) t=p1.e+GAP; else if(st<=from0+0.5) t=en+GAP;
       plan[i.id]=p1?{st:p1.s,en:p1.e}:{st,en};
       if(p1) part2[i.id]={st,en};
       continue;
     }
     if(p1){ plan[i.id]={st:p1.s,en:p1.e}; part2[i.id]={st,en}; }
     else   { plan[i.id]={st,en}; }
-    t=Math.max(t,en+GAP);
+    /* thẻ KHOÁ GIỜ không được kéo con trỏ: thẻ sau nó vẫn lấp được chỗ trống phía trước */
+    if(!laKhoa) t=Math.max(t,(p1?p1.e:en)+GAP);
   }
   return {plan,part2};
   };
   /* hết giờ trong ngày -> tạm gác việc ít quan trọng nhất, dư giờ thì tự phục hồi */
   const drop=new Set();
   const endOf=(P,id)=>Math.max(P.plan[id]?P.plan[id].en:0,P.part2[id]?P.part2[id].en:0);
-  const canDrop=i=>!i.fx&&!isPlanCard(i)&&!stOf(i.id)&&!(run&&run.id===i.id);
+  const canDrop=i=>!isPlanCard(i)&&!stOf(i.id)&&!(run&&run.id===i.id);
   const needMin=()=>{const L=items.filter(i=>!drop.has(i.id));
     return L.reduce((a,i)=>a+mOf(i),0)+GAP*Math.max(0,L.length-1);};
   let PL=buildPlan(drop);
@@ -1242,51 +1245,30 @@ function schedule(items){
     for(const i of items){ if(drop.has(i.id)||!PL.plan[i.id]) continue;
       const e=endOf(PL,i.id); if(e>mx) mx=e; }
     return Math.max(0,Math.round(mx-1440));};
-  /* khoảng trống còn dùng được (từ bây giờ tới cuối ngày), lớn nhất trước */
-  const gaps=()=>{
-    const oc=[{s:-1e9,e:Math.max(0,Math.ceil(N))}];       /* phần đã trôi qua coi như đã dùng */
-    for(const i of items){ if(drop.has(i.id)) continue;
-      for(const P of [PL.plan[i.id],PL.part2[i.id]]) if(P) oc.push({s:P.st,e:P.en}); }
-    oc.sort((a,b)=>a.s-b.s);
-    const out=[]; let far=oc[0].e;
-    for(const b of oc){ if(b.s-far>=MINPART+GAP) out.push({s:far+GAP,len:Math.round(b.s-far-GAP)});
-      if(b.e>far) far=b.e; }
-    if(1440-far>=MINPART+GAP) out.push({s:far+GAP,len:Math.round(1440-far-GAP)});
-    return out.sort((a,b)=>b.len-a.len);
-  };
   for(let guard=0;guard<120;guard++){
     const over=Math.max(Math.round(needMin()-1440),posMin());   /* thiếu bao nhiêu phút */
     if(over<=0) break;
-    let cand=items.filter(i=>!drop.has(i.id)&&canDrop(i)&&PL.plan[i.id]);
+    const cand=items.filter(i=>!drop.has(i.id)&&canDrop(i)&&PL.plan[i.id]);
     if(!cand.length) break;
-    /* tràn do thẻ thò ra khỏi 24h -> phải cắt ĐÚNG thẻ đó, cắt thẻ khác không kéo nó vào được */
-    const tho=cand.filter(i=>endOf(PL,i.id)>1440);
-    if(tho.length) cand=tho;
-    cand.sort((a,b)=>((b.q||4)-(a.q||4))||(mOf(b)-mOf(a)));   /* ít quan trọng nhất, dài nhất */
-    const c=cand[0], room=mOf(c)-MINPART, cu=trim[c.id], SAVE=PL;
-    /* còn chỗ trống trong ngày thì DỜI vào đó, đừng vội cắt */
-    const G=reloc[c.id]==null?gaps()[0]:null;
-    if(G){
-      reloc[c.id]=G.s;
-      if(G.len<mOf(c)) trim[c.id]=(Number(c.m)||0)-G.len;    /* chỗ trống nhỏ hơn thì rút cho vừa */
+    /* ĐÚNG THỨ TỰ ƯU TIÊN: không quan trọng không khẩn cấp -> khẩn cấp -> quan trọng -> quan trọng khẩn cấp */
+    cand.sort((a,b)=>((b.q||4)-(a.q||4))
+      ||((endOf(PL,b.id)>1440?1:0)-(endOf(PL,a.id)>1440?1:0))
+      ||(mOf(b)-mOf(a)));
+    const vanThieu=()=>Math.max(Math.round(needMin()-1440),posMin());
+    let xong=false;
+    for(const c of cand){
+      const room=mOf(c)-MINPART, cu=trim[c.id], SAVE=PL;
+      /* thiếu nhiều hơn cả thẻ -> gác hẳn thẻ đó; thiếu ít hơn -> chỉ rút đúng phần thiếu */
+      if(over>=mOf(c)||room<=0||mOf(c)-over<MINPART) drop.add(c.id);
+      else trim[c.id]=(cu||0)+over;
       PL=buildPlan(drop);
-      if(Math.max(Math.round(needMin()-1440),posMin())>=over){
-        delete reloc[c.id]; if(cu==null) delete trim[c.id]; else trim[c.id]=cu; PL=SAVE;
-      } else continue;
+      if(vanThieu()<over){ xong=true; break; }
+      /* thẻ này không bớt được phút nào -> trả lại nguyên vẹn, thử thẻ kế tiếp */
+      drop.delete(c.id);
+      if(cu==null) delete trim[c.id]; else trim[c.id]=cu;
+      PL=SAVE;
     }
-    /* thiếu nhiều hơn cả thẻ -> gác hẳn 1 thẻ đó; thiếu ít hơn -> chỉ rút đúng phần thiếu */
-    if(over>=mOf(c)||room<=0||mOf(c)-over<MINPART){
-      drop.add(c.id);
-    } else {
-      trim[c.id]=(cu||0)+over;
-    }
-    PL=buildPlan(drop);
-    /* bước này không bớt được phút nào -> trả lại thẻ và dừng, không gác lan sang thẻ khác */
-    if(Math.max(Math.round(needMin()-1440),posMin())>=over){
-      if(room>0){ if(cu==null) delete trim[c.id]; else trim[c.id]=cu; }
-      else drop.delete(c.id);
-      PL=SAVE; break;
-    }
+    if(!xong) break;
   }
   /* cân đối xong mà vẫn còn thẻ thò quá 24h -> gác ĐÚNG thẻ đó, không gác lan */
   for(let g2=0;g2<20;g2++){
@@ -1295,7 +1277,6 @@ function schedule(items){
     bad.sort((a,b)=>((b.q||4)-(a.q||4))||(mOf(b)-mOf(a)));
     drop.add(bad[0].id); PL=buildPlan(drop);
   }
-  movedSet=new Set(Object.keys(reloc).filter(id=>!drop.has(id)));
   trimmedList=Object.keys(trim).filter(id=>!drop.has(id)).map(id=>({t:(items.find(x=>x.id===id)||{}).t||"",p:trim[id]}));
   const plan=PL.plan, part2=PL.part2;
   droppedCount=drop.size;
@@ -1387,7 +1368,6 @@ function schedule(items){
     for(const r of rows){
       const q=plan[r.i.id]; if(q){ r.st=q.st; r.en=q.en; }
       if(trim[r.i.id]) r.trim=trim[r.i.id];
-      if(reloc[r.i.id]!=null) r.moved=1;
       r.late=false; r.pushed=false; r.rank=-1;
       if(r.miss===2) r.miss=0;                      /* không còn khái niệm hết giờ trong ngày */
     }
@@ -1435,7 +1415,7 @@ function schedule(items){
   overflowCount=rows.filter(r=>r.en>1440&&!r.drop).length;
   return rows;
 }
-let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[], movedSet=new Set();
+let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
@@ -2211,7 +2191,7 @@ function renderList(){
     note.innerHTML=msgs.join('<br><br>');
   }
   box.innerHTML=rows.map((r,idx)=>{
-    const {i,st,en,late,status,miss,clash,part,parts,pmin,drop:dropped,trim:cut,moved}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
+    const {i,st,en,late,status,miss,clash,part,parts,pmin,drop:dropped,trim:cut}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
     const hot=!fin&&!isRun&&i.fx&&N>=offOf(i.fx)-1&&N<offOf(i.fx)+Math.max(5,Number(i.m));
     const g=Math.round(r.gap||0);
     const restRow=idx===0?'' : (g<=0 ? ''
@@ -2238,7 +2218,7 @@ function renderList(){
         <div class="slot">${dropped?'<div class="late">⏸ tạm gác</div>':`${late&&!fin?'<span class="bu">làm bù</span> ':''}${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${en>1440?'<div class="late">⚠ quá 24h</div>':''}`}${fxTag}</div>
         <div class="ttl">${tick}${isPlanCard(i)?'<span class="ptag">ĐẶC BIỆT</span>':''}${bang}${esc(i.t)}${part?` <span class="pno">(${part}/${parts})</span>`:''}</div>
         <div class="meta">${quadHtml(i)}<span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
-          <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+(part?pmin+' / '+i.m:(cut?(i.m-cut)+' / '+i.m:i.m))+' phút'}</span>${part===2?'<span class="chip cont">↳ làm tiếp</span>':''}${cut?'<span class="chip cut">✂ rút '+cut+'p hôm nay</span>':''}${moved?'<span class="chip cut">↦ xếp vào chỗ trống</span>':''}${(()=>{const L=ckLines(detOf(i,todayDow));if(!L.length)return '';
+          <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+(part?pmin+' / '+i.m:(cut?(i.m-cut)+' / '+i.m:i.m))+' phút'}</span>${part===2?'<span class="chip cont">↳ làm tiếp</span>':''}${cut?'<span class="chip cut">✂ rút '+cut+'p hôm nay</span>':''}${(()=>{const L=ckLines(detOf(i,todayDow));if(!L.length)return '';
   const d=ckCount(i.id,L.length);
   return `<button class="dbadge${d===L.length?' full':''}" data-det="${i.id}" type="button">📋 ${d}/${L.length}</button>`;})()}</div>
         ${clash?`<div class="clash">⚠ Lố ${clash.lo} phút — đè lên <b>${esc(clash.t)}</b> cố định ${esc(clash.fx)}</div>`:''}
