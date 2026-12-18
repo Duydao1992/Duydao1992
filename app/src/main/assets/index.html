@@ -354,6 +354,9 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .qrow3{display:flex;gap:7px;margin-top:8px}
 .qrow3 button{flex:1;border-radius:12px;padding:11px 4px;font-size:12.5px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu)}
 .qrow3 .ok{color:#5fd97f}.qrow3 .no{color:#ff7b7d}
+.pribtn{width:100%;border-radius:var(--r);padding:11px;font-size:12.5px;font-weight:700;border:1px solid var(--bd);background:var(--s1);color:var(--mu);margin:0 0 10px;line-height:1.45}
+.pribtn.on{border-color:#6b5a1e;background:rgba(240,196,25,.09);color:var(--gold)}
+.pribtn.off{border-color:#2d5c7a;background:rgba(90,170,255,.09);color:#8ab4ff}
 .addbtn{width:100%;background:var(--s1);border:1px dashed var(--bd);color:var(--tx);border-radius:var(--r);padding:12px;font-size:13.5px;font-weight:600;margin:10px 0}
 .addplan{width:100%;background:linear-gradient(135deg,rgba(168,85,247,.16),rgba(240,196,25,.1));border:1.5px dashed #a855f7;color:#d7b3ff;border-radius:var(--r);padding:12px;font-size:13px;font-weight:700;margin:0 0 10px}
 @keyframes planglow{0%,100%{box-shadow:0 0 0 1px rgba(168,85,247,.55)}55%{box-shadow:0 0 18px 2px rgba(240,196,25,.4)}}
@@ -412,6 +415,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
   <div id="questWrap"></div>
   <button class="addbtn" id="openAdd">+ Thêm công việc / thói quen</button>
   <button class="addplan" id="addPlan" type="button" style="display:none">🗓 Thêm thẻ “Lên Lịch Cho Ngày Mai”</button>
+  <button class="pribtn" id="autoPBtn" type="button"></button>
   <div id="lateNote" class="lateNote" style="display:none"></div>
   <button class="hidedone" id="hideDone" type="button"></button>
   <div id="list"></div>
@@ -812,6 +816,11 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 .pbtn.go2{background:linear-gradient(90deg,#a855f7,#f0c419);color:#0d1016;border:0}
 .pnote{font-size:11px;color:#d7b3ff;background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.35);border-radius:12px;padding:10px;line-height:1.55;margin-bottom:12px}
 </style>
+<style>.toast{position:fixed;left:50%;bottom:86px;transform:translate(-50%,24px);max-width:380px;width:calc(100% - 28px);
+  background:#1b2330;border:1px solid #2d5c7a;color:#cfe2ff;border-radius:14px;padding:12px 14px;font-size:12.5px;line-height:1.5;
+  font-weight:600;z-index:70;opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast.on{opacity:1;transform:translate(-50%,0)}</style>
+<div class="toast" id="toast"></div>
 <div class="scrim lv2" id="scrimP"></div>
 <div class="psheet" id="sheetP" role="dialog" aria-modal="true">
   <div class="grab"></div>
@@ -985,7 +994,7 @@ const seed=[
 
 let state={items:seed.map(x=>({...x})),cats:[],start:'05:00',
   voice:{on:true,engine:'edge',edgeVoice:'vi-VN-HoaiMyNeural',devVoice:'',vol:.9,rate:1,bg:true},
-  msg:{},lockPwd:'',hist:{},rec:{d:d10(),map:{}},fired:{d:d10(),ids:[]},seeded:false,goals:{},prog:{},pend:null};
+  msg:{},lockPwd:'',hist:{},rec:{d:d10(),map:{}},fired:{d:d10(),ids:[]},seeded:false,goals:{},prog:{},pend:null,autoP:true};
 try{
   const raw=localStorage.getItem(KEY)||localStorage.getItem('nhipngay.v3')||localStorage.getItem('nhipngay.v2')||localStorage.getItem('nhipngay.v1');
   if(raw){const p=JSON.parse(raw); if(p&&Array.isArray(p.items))
@@ -1000,7 +1009,7 @@ for(const k of ['rec','fired']) if(!state[k]||state[k].d!==d10()) state[k]=(k===
 
 const pad=n=>String(n).padStart(2,'0');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({items:state.items,cats:state.cats,start:state.start,
-  voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded,arch:state.arch,goals:state.goals,prog:state.prog,dharma:state.dharma,pend:state.pend}));}
+  voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded,arch:state.arch,goals:state.goals,prog:state.prog,dharma:state.dharma,pend:state.pend,autoP:state.autoP}));}
   catch(e){try{LOG('ERROR','Không lưu được dữ liệu: '+(e.message||e));}catch(_){}} };
 
 /* ===================== NHẬT KÝ ===================== */
@@ -1141,7 +1150,8 @@ function schedule(items){
   const rk=i=> isPlanCard(i)?9 : (i.q===1?0 : (i.fx?1 : (i.q===2?2 : (i.q===3?3:4))));
   const pos=new Map(items.map((x,k)=>[x.id,k]));
   lateCount=late.filter(i=>plan[i.id].st<N).length;
-  late.sort((a,b)=>rk(a)-rk(b)
+  if(state.autoP===false) late.sort((a,b)=>pos.get(a.id)-pos.get(b.id));   /* giữ đúng thứ tự tự kéo */
+  else late.sort((a,b)=>rk(a)-rk(b)
     || ((a.fx&&b.fx)?offOf(a.fx)-offOf(b.fx):0)
     || pos.get(a.id)-pos.get(b.id));
   anchor.sort((a,b)=>offOf(a.fx)-offOf(b.fx));
@@ -1747,6 +1757,12 @@ function paintRun(){
   }
 }
 
+let toastT=null;
+function toast(msg){
+  const el=document.getElementById('toast'); if(!el) return;
+  el.textContent=msg; el.classList.add('on');
+  clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),4200);
+}
 /* ===================== LÊN LỊCH CHO NGÀY MAI ===================== */
 let planAdd=false, planCardId=null;
 const pendOf=()=>{ if(!state.pend||state.pend.d!==tmrKey()) state.pend={d:tmrKey(),det:{},mins:{},add:[]};
@@ -1896,7 +1912,7 @@ function renderList(){
   if(!rows.length){box.innerHTML='<div class="empty">Chưa có thẻ nào cho hôm nay.<br>Chạm “+ Thêm” để bắt đầu.</div>';document.getElementById('hint').style.display='none';return;}
   const note=document.getElementById('lateNote');
   if(note){
-    note.style.display=lateCount>1?'block':'none';
+    note.style.display=(lateCount>1&&state.autoP!==false)?'block':'none';
     note.textContent='⚡ '+lateCount+' việc đã trễ — toàn bộ việc còn lại được sắp lại theo ưu tiên: ★! → 🔒 quá giờ → ★ → !x → xx';
   }
   box.innerHTML=rows.map((r,idx)=>{
@@ -1930,6 +1946,11 @@ function renderList(){
     </article>`;
   }).join('');
   document.getElementById('hint').style.display=rows.length>1?'':'none';
+  const pb=document.getElementById('autoPBtn');
+  if(pb){ const on=state.autoP!==false;
+    pb.className='pribtn '+(on?'on':'off');
+    pb.textContent=on?'⚡ Tự sắp theo ưu tiên — bấm để giữ đúng thứ tự bạn kéo'
+                     :'✋ Đang giữ đúng thứ tự bạn kéo — bấm để app tự sắp theo ưu tiên'; }
   const ap=document.getElementById('addPlan');
   if(ap) ap.style.display=state.items.some(isPlanCard)?'none':'block';
 }
@@ -2227,6 +2248,9 @@ document.getElementById('addPlan').addEventListener('click',()=>{
   state.items.push({id:uid(),t:PLANNAME,k:'kh',m:0,q:2,rep:'week',plan:true});
   LOG('INFO','Đã thêm thẻ đặc biệt "'+PLANNAME+'" — luôn nằm sau '+PLANAFTER);
   render();});
+document.getElementById('autoPBtn').addEventListener('click',()=>{
+  state.autoP=(state.autoP===false); save(); render();
+  toast(state.autoP?'App sẽ tự sắp lại theo mức ưu tiên.':'Giữ đúng thứ tự anh kéo. Thẻ giờ cố định vẫn neo đúng giờ.');});
 document.getElementById('openAdd').addEventListener('click',()=>{planAdd=false;openSheet(null);});
 document.getElementById('scrim').addEventListener('click',closeSheet);
 document.getElementById('fCats').addEventListener('click',e=>{
@@ -2411,8 +2435,12 @@ function endDrag(){
   const vis=visible().map(i=>i.id);
   const q=order.filter(id=>vis.includes(id)).map(id=>state.items.find(i=>i.id===id));
   let k=0;state.items=state.items.map(i=>vis.includes(i.id)?q[k++]:i);
-  LOG('INFO','Đổi thứ tự thẻ');
-  render();pushPlan();setTimeout(()=>{dragging=false;},60);}
+  if(state.autoP!==false){
+    state.autoP=false;
+    LOG('INFO','Đã tắt tự sắp theo ưu tiên để giữ đúng thứ tự anh vừa kéo (bấm nút ⚡ để bật lại)');
+    toast('Đã giữ đúng thứ tự anh kéo. Bấm nút ⚡ phía trên để app tự sắp theo ưu tiên trở lại.');
+  } else LOG('INFO','Đổi thứ tự thẻ');
+  save();render();pushPlan();setTimeout(()=>{dragging=false;},60);}
 for(const ev of['pointerup','pointercancel'])listEl.addEventListener(ev,endDrag);
 
 /* ===================== KHOÁ APP ===================== */
@@ -2636,7 +2664,7 @@ const BKV=4;
 function backupObj(){
   return {app:'nhipngay',v:BKV,at:new Date().toISOString(),
     data:{items:state.items,cats:state.cats,start:state.start,voice:state.voice,msg:state.msg,
-          lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,goals:state.goals,dharma:state.dharma,pend:state.pend}};
+          lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,goals:state.goals,dharma:state.dharma,pend:state.pend,autoP:state.autoP}};
 }
 const bkName=()=>{const d=new Date();return 'nhipngay-saoluu-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+'.json';};
 function bkStat(t){const el=document.getElementById('bkStat');if(el)el.textContent=t;}
