@@ -283,12 +283,17 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 </section>
 
 <style>
-.counter{margin:0 16px 11px;background:linear-gradient(135deg,rgba(53,199,89,.16),rgba(53,199,89,.05));border:1.5px solid rgba(53,199,89,.5);border-radius:18px;padding:13px 15px;display:flex;align-items:center;gap:13px}
-.counter .big{font-size:30px;font-weight:800;letter-spacing:-1px;color:var(--ok);line-height:1;font-variant-numeric:tabular-nums}
-.counter .tx{font-size:12.5px;font-weight:600;line-height:1.35}
-.counter .tx small{display:block;color:var(--mu);font-weight:500;font-size:11px;margin-top:3px}
-.counter .cbar{flex:1;height:9px;border-radius:999px;background:#242b38;overflow:hidden}
-.counter .cbar i{display:block;height:100%;background:var(--ok);border-radius:999px;transition:width .4s}
+@keyframes redpulse{0%,100%{box-shadow:0 0 0 1px rgba(255,77,79,.55);border-color:rgba(255,77,79,.75)}55%{box-shadow:0 0 20px 3px rgba(255,77,79,.45);border-color:#ff4d4f}}
+.counter{margin:0 16px 11px;border-radius:20px;padding:14px 16px;display:flex;align-items:center;gap:14px;border:2px solid}
+.counter.todo{background:linear-gradient(135deg,rgba(255,77,79,.18),rgba(255,77,79,.05));border-color:rgba(255,77,79,.7);animation:redpulse 1.5s ease-in-out infinite}
+.counter.all{background:linear-gradient(135deg,rgba(53,199,89,.18),rgba(53,199,89,.05));border-color:rgba(53,199,89,.65)}
+.counter .big{font-size:36px;font-weight:800;letter-spacing:-1.5px;line-height:1;font-variant-numeric:tabular-nums}
+.counter.todo .big{color:#ff6b6d}.counter.all .big{color:var(--ok)}
+.counter .tx{flex:1;min-width:0;font-size:13.5px;font-weight:700;line-height:1.3}
+.counter .tx small{display:block;color:var(--mu);font-weight:500;font-size:11px;margin-top:4px}
+.counter .cbar{width:76px;flex:0 0 auto;height:10px;border-radius:999px;background:#242b38;overflow:hidden}
+.counter .cbar i{display:block;height:100%;border-radius:999px;transition:width .4s}
+.counter.todo .cbar i{background:#ff4d4f}.counter.all .cbar i{background:var(--ok)}
 </style>
 <section class="counter" id="counter"></section>
 
@@ -335,8 +340,9 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .qbar i{display:block;height:100%;background:#13875a;border-radius:999px;transition:width .4s linear}
 .qnext{font-size:12px;color:var(--mu);margin-top:11px;line-height:1.45}
 .qrow{display:flex;gap:8px;margin-top:12px}
-.qrow button{flex:1;border-radius:13px;padding:10px 4px 9px;font-size:16px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1}
-.qrow button i{font-style:normal;font-size:10.5px;font-weight:600;opacity:.85}
+.qrow button{flex:1;border-radius:14px;padding:11px 6px 10px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
+.qrow button b.ic{font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;height:17px;letter-spacing:2px}
+.qrow button i{font-style:normal;font-size:10.5px;font-weight:600;line-height:1.25;opacity:.9;text-align:center}
 .qrow .qmain{background:#1668e3;border-color:#1668e3;color:#fff}
 .quest.wait .qmain{background:#13875a;border-color:#13875a}
 .qrow .qfocus{color:#8ab4ff}
@@ -480,6 +486,16 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .logbox .e{color:#ff8a8c}.logbox .w{color:#e9c44a}.logbox .i{color:#7f8aa0}.logbox .t{color:#4d5668}
 .logacts{display:flex;gap:6px;margin-top:10px}
 .logacts button{flex:1;background:var(--s2);border:1px solid var(--bd);color:var(--mu);border-radius:11px;padding:10px 4px;font-size:11.5px;font-weight:600}
+.gbar{display:flex;height:16px;border-radius:999px;overflow:hidden;background:#202735;margin-bottom:8px}
+.gbar i{display:block;height:100%}
+.gsum{font-size:11px;color:var(--mu);text-align:center;margin-bottom:12px}
+.gsum b{color:var(--tx)}
+.grow2{display:flex;align-items:center;gap:9px;background:var(--s2);border:1px solid var(--bd);border-radius:12px;padding:9px 11px;margin-bottom:7px}
+.grow2 .dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+.grow2 .nm3{flex:1;min-width:0;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grow2 .ac{font-size:10.5px;color:var(--mu);font-variant-numeric:tabular-nums;white-space:nowrap}
+.grow2 input{width:62px;background:var(--s1);border:1px solid var(--bd);border-radius:9px;padding:7px;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
+.grow2 .hh{font-size:11px;color:var(--mu)}
 .perm{width:100%;background:var(--s2);border:1px solid var(--bd);color:var(--tx);border-radius:12px;padding:11px;font-size:12.5px;font-weight:600;margin-bottom:8px}
 </style>
 <div class="pane" id="pane-set">
@@ -500,6 +516,16 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
   </div>
 
   <div class="vsec">
+    <h3>Giờ ước lượng cho mỗi phân loại</h3>
+    <div class="ts" style="font-size:11px;color:var(--mu);line-height:1.55;margin-bottom:11px">
+      Đặt mỗi ngày bạn muốn dành bao nhiêu cho từng nhóm. Vòng tròn ngoài trang chính sẽ hiện <b>thực tế / ước lượng</b> để bạn biết đang lệch chỗ nào.
+    </div>
+    <div class="gbar" id="goalBar"></div>
+    <div class="gsum" id="goalSum">—</div>
+    <div id="goalList"></div>
+  </div>
+
+  <div class="vsec">
     <h3>Chạy nền &amp; quyền</h3>
     <div class="vrow"><div><div class="tt">Chạy nền khi tắt màn hình</div><div class="ts">Giữ đếm ngược và đọc nhắc kể cả khi khoá máy</div></div>
       <button class="sw" id="bgOn" type="button"></button></div>
@@ -514,8 +540,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
     <div class="ts" style="font-size:11px;color:var(--mu);line-height:1.55;margin-bottom:10px">
       Bấm 🔒 trên đầu màn hình để ghim. Khi đã ghim, không mở được app khác. Muốn bỏ ghim phải nhập mật khẩu dưới đây.
     </div>
-    <label class="lb" style="font-size:11px;color:var(--mu);font-weight:600;display:block;margin-bottom:6px">Mật khẩu mở khoá</label>
-    <input class="sel" id="lockPwd" type="password" inputmode="numeric" placeholder="VD: 1234" autocomplete="off">
+    <button class="perm" id="lockSet" type="button">🔑 Đặt / đổi mật khẩu</button>
     <div class="vstat" id="lockStat">Chưa đặt mật khẩu.</div>
   </div>
 
@@ -561,10 +586,11 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .lb{font-size:11px;color:var(--mu);font-weight:600;margin:13px 0 7px;display:block}
 .inp{width:100%;background:var(--s2);border:1px solid var(--bd);border-radius:12px;padding:12px;font-size:14.5px}
 .inp:focus{outline:none;border-color:#4a556b}
-.cats{display:flex;flex-wrap:wrap;gap:7px}
-.cats button{background:var(--s2);border:1.5px solid var(--bd);border-radius:999px;padding:7px 11px;font-size:12px;font-weight:600;color:var(--mu);display:flex;align-items:center;gap:6px}
-.cats button .dot{width:9px;height:9px;border-radius:3px}
-.cats button.plus{border-style:dashed;color:var(--tx)}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.cats button{background:var(--s2);border:1.5px solid var(--bd);border-radius:12px;padding:9px 8px;font-size:11.5px;font-weight:600;color:var(--mu);display:flex;align-items:center;gap:6px;min-width:0;text-align:left}
+.cats button .dot{width:9px;height:9px;border-radius:3px;flex:0 0 auto}
+.cats button span.nm2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cats button.plus{grid-column:1/-1;border-style:dashed;color:var(--tx);justify-content:center}
 .quadpick{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .quadpick button{background:var(--s2);border:1.5px solid var(--bd);border-radius:13px;padding:11px 9px;text-align:left;color:var(--mu);line-height:1.3}
 .quadpick button .sy{font-size:16px;font-weight:800;letter-spacing:1px;display:block;margin-bottom:3px}
@@ -668,7 +694,8 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 <div class="sheet lv3" id="sheet3" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <h2 id="pwTitle">Nhập mật khẩu để mở khoá</h2>
-  <input class="inp" id="pwInp" type="password" inputmode="numeric" placeholder="Mật khẩu" autocomplete="off">
+  <input class="inp" id="pwInp" type="password" placeholder="Mật khẩu" autocomplete="off">
+  <input class="inp" id="pwInp2" type="password" placeholder="Nhập lại mật khẩu" autocomplete="off" style="margin-top:8px;display:none">
   <div class="vstat" id="pwStat" style="text-align:left">&nbsp;</div>
   <div class="acts"><button class="del" id="pwCancel" type="button">Đóng</button><button class="save" id="pwOk" type="button">Mở khoá</button></div>
 </div>
@@ -694,8 +721,9 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .fpanel.on{display:block}
 .fpanel .dh{font-size:10.5px;color:var(--mu);font-weight:700;letter-spacing:.4px;margin-bottom:7px}
 .frow{display:flex;gap:8px;margin-top:14px;width:100%;max-width:360px}
-.frow button{flex:1;border-radius:13px;padding:11px 4px 10px;font-size:15px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.1}
-.frow button i{font-style:normal;font-size:10.5px;font-weight:600;opacity:.85}
+.frow button{flex:1;border-radius:14px;padding:12px 6px 11px;font-size:14px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
+.frow button b.ic{font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;height:17px;letter-spacing:2px}
+.frow button i{font-style:normal;font-size:10.5px;font-weight:600;line-height:1.25;opacity:.9}
 .frow .ok{color:#5fd97f}.frow .no{color:#ff7b7d}.frow .pz{color:#8ab4ff}
 </style>
 <div class="focus" id="focus">
@@ -715,7 +743,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
     <button class="fchev" id="fDetBtn" type="button">▾ Chi tiết nhiệm vụ</button>
     <div class="fpanel" id="fDetPanel"></div>
   </div>
-  <div class="frow"><button class="pz" id="fPause">▮▮<i>Tạm dừng</i></button><button id="fStop">■<i>Để làm sau</i></button></div>
+  <div class="frow"><button class="pz" id="fPause"><b class="ic">▮▮</b><i>Tạm dừng</i></button><button id="fStop"><b class="ic">■</b><i>Để làm sau</i></button></div>
   <div class="frow"><button class="ok" id="fDone">✓ Hoàn thành</button><button class="no" id="fCancel">✗ Huỷ hôm nay</button></div>
 </div>
 <button class="pill" id="pill"></button>
@@ -806,7 +834,7 @@ const seed=[
 const d10=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 let state={items:seed.map(x=>({...x})),cats:[],start:'05:00',
   voice:{on:true,engine:'edge',edgeVoice:'vi-VN-HoaiMyNeural',devVoice:'',vol:.9,rate:1,bg:true},
-  msg:{},lockPwd:'',hist:{},rec:{d:d10(),map:{}},fired:{d:d10(),ids:[]},seeded:false};
+  msg:{},lockPwd:'',hist:{},rec:{d:d10(),map:{}},fired:{d:d10(),ids:[]},seeded:false,goals:{}};
 try{
   const raw=localStorage.getItem(KEY)||localStorage.getItem('nhipngay.v3')||localStorage.getItem('nhipngay.v2')||localStorage.getItem('nhipngay.v1');
   if(raw){const p=JSON.parse(raw); if(p&&Array.isArray(p.items))
@@ -819,7 +847,7 @@ for(const k of ['rec','fired']) if(!state[k]||state[k].d!==d10()) state[k]=(k===
 
 const pad=n=>String(n).padStart(2,'0');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({items:state.items,cats:state.cats,start:state.start,
-  voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded,arch:state.arch}));}
+  voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded,arch:state.arch,goals:state.goals}));}
   catch(e){try{LOG('ERROR','Không lưu được dữ liệu: '+(e.message||e));}catch(_){}} };
 
 /* ===================== NHẬT KÝ ===================== */
@@ -857,6 +885,8 @@ function paintLog(){
 /* ===================== TIỆN ÍCH ===================== */
 const allCats=()=>BASE.concat(state.cats||[]);
 const CATof=k=>allCats().find(c=>c.k===k)||BASE[0];
+const goalOf=k=>Number((state.goals||{})[k]||0);           /* phút ước lượng mỗi ngày */
+const goalTotal=()=>allCats().reduce((a,c)=>a+goalOf(c.k),0);
 const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const hm=min=>{const m=Math.round(((min%1440)+1440)%1440);return pad(Math.floor(m/60))+':'+pad(m%60);};
 const toMin=s=>{const[h,m]=String(s).split(':').map(Number);return h*60+m;};
@@ -946,9 +976,12 @@ function schedule(items){
         ★! → việc cố định quá giờ chưa xong → ★ → !x → xx            */
   const rk=i=> i.q===1?0 : (i.fx?1 : (i.q===2?2 : (i.q===3?3:4)));
   const pos=new Map(items.map((x,k)=>[x.id,k]));
+  lateCount=late.length;
+  if(late.length){                 /* ngày đã trễ: sắp lại cả hàng còn lại theo ưu tiên */
+    late.push(...soon); soon.length=0;
+  }
   late.sort((a,b)=>rk(a)-rk(b)||pos.get(a.id)-pos.get(b.id));
   anchor.sort((a,b)=>toMin(a.fx)-toMin(b.fx));
-  lateCount=late.length;
 
   /* 4. xếp giờ */
   const rows=[], blocks=anchor.map(i=>({s:toMin(i.fx),e:toMin(i.fx)+Number(i.m)}));
@@ -1215,9 +1248,9 @@ function questHtml(){
       <div class="qsub">còn lại / tổng ${i.m} phút${i.pn?' · '+i.pn+' pomodoro':''}</div>
       <div class="qbar"><i id="qBar" style="width:0%"></i></div>
       <div class="qnext">${nx?('Nhiệm vụ kế: '+esc(nx.i.t)+' (sau '+GAP+' phút nghỉ)'):'Đây là nhiệm vụ cuối của hôm nay.'}</div>
-      <div class="qrow"><button class="qmain" data-q="pause">${run.paused?'▶':'▮▮'}<i>${run.paused?'Chạy tiếp':'Tạm dừng'}</i></button>
-        <button data-q="stop">■<i>Để làm sau</i></button>
-        <button class="qfocus" data-q="focus">⤢<i>Màn hình tập trung</i></button></div>
+      <div class="qrow"><button class="qmain" data-q="pause"><b class="ic">${run.paused?'▶':'▮▮'}</b><i>${run.paused?'Chạy tiếp':'Tạm dừng'}</i></button>
+        <button data-q="stop"><b class="ic">■</b><i>Để làm sau</i></button>
+        <button class="qfocus" data-q="focus"><b class="ic">⤢</b><i>Màn hình tập trung</i></button></div>
       <div class="qrow3"><button class="ok" data-q="done">✓ Hoàn thành</button><button class="no" data-q="cancel">✗ Huỷ hôm nay</button></div></div>`;
   }
   if(pending){
@@ -1273,7 +1306,7 @@ function paintRun(){
     document.getElementById('fSub').textContent='còn lại / tổng '+i.m+' phút';
     const nx=nextAfter(run.id);
     document.getElementById('fNext').textContent=nx?('Nhiệm vụ kế: '+nx.i.t+' (sau '+GAP+' phút nghỉ)'):'Đây là nhiệm vụ cuối của hôm nay.';
-    document.getElementById('fPause').innerHTML=(run.paused?'▶':'▮▮')+'<i>'+(run.paused?'Chạy tiếp':'Tạm dừng')+'</i>';
+    document.getElementById('fPause').innerHTML='<b class="ic">'+(run.paused?'▶':'▮▮')+'</b><i>'+(run.paused?'Chạy tiếp':'Tạm dừng')+'</i>';
     const det=detOf(i,todayDow), btn=document.getElementById('fDetBtn');
     btn.classList.toggle('on',!!det);
     if(!det){ document.getElementById('fDetPanel').classList.remove('on'); detOpen=false; }
@@ -1293,9 +1326,11 @@ function paintRun(){
 function renderCounter(){
   const all=visible(), nd=all.filter(i=>stOf(i.id)==='done').length;
   const pc=all.length?nd/all.length*100:0;
-  document.getElementById('counter').innerHTML=
-    `<div class="big ${nd<all.length?'blink':''}">${nd}/${all.length}</div>
-     <div class="tx">Nhiệm vụ hoàn thành<small>${nd===all.length&&all.length?'Trọn vẹn hôm nay — giỏi lắm!':'còn '+(all.length-nd)+' việc nữa'}</small></div>
+  const el=document.getElementById('counter');
+  const done=all.length&&nd===all.length;
+  el.className='counter '+(done?'all':'todo');
+  el.innerHTML=`<div class="big">${nd}/${all.length}</div>
+     <div class="tx">Nhiệm vụ hoàn thành<small>${done?'Trọn vẹn hôm nay — giỏi lắm!':'còn '+(all.length-nd)+' việc chưa xong'}</small></div>
      <div class="cbar"><i style="width:${pc.toFixed(1)}%"></i></div>`;
 }
 function renderWheel(){
@@ -1314,8 +1349,11 @@ function renderWheel(){
   document.getElementById('ticks').innerHTML=t;
   document.getElementById('wUsed').textContent=dur(used).replace('p',' phút');
   document.getElementById('wFree').textContent='trống '+dur(1440-used);
-  document.getElementById('legend').innerHTML=cats.map(c=>{const v=tot[c.k]||0;
-    return `<div class="lg${v?'':' off'}"><span class="dot" style="background:${c.c}"></span><span class="nm">${esc(c.n)}</span><span class="vl">${v?dur(v):'—'}</span></div>`;}).join('');
+  document.getElementById('legend').innerHTML=cats.map(c=>{
+    const v=tot[c.k]||0, g=goalOf(c.k);
+    const col=!g?'':(v>g?'#ff7b7d':(v>=g*0.9?'#5fd97f':'#8b95a7'));
+    return `<div class="lg${v||g?'':' off'}"><span class="dot" style="background:${c.c}"></span><span class="nm">${esc(c.n)}</span>
+      <span class="vl"${col?` style="color:${col}"`:''}>${v?dur(v):'—'}${g?' / '+dur(g):''}</span></div>`;}).join('');
 }
 const quadHtml=i=>{const Q=QU(i.q),ur=isUrgent(i.q)&&!isFin(i.id);
   return `<span class="quad${ur?' blink':''}" style="color:${Q.c};border-color:${Q.c}55;background:${Q.c}14"><b>${Q.sym}</b> ${Q.short}</span>`;};
@@ -1331,7 +1369,7 @@ function renderList(){
   const note=document.getElementById('lateNote');
   if(note){
     note.style.display=lateCount>1?'block':'none';
-    note.textContent='⚡ '+lateCount+' việc đã trễ — đã sắp lại theo mức ưu tiên: ★! → 🔒 quá giờ → ★ → !x → xx';
+    note.textContent='⚡ '+lateCount+' việc đã trễ — toàn bộ việc còn lại được sắp lại theo ưu tiên: ★! → 🔒 quá giờ → ★ → !x → xx';
   }
   box.innerHTML=rows.map((r,idx)=>{
     const {i,st,en,late,status}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
@@ -1352,7 +1390,7 @@ function renderList(){
     return restRow+`<article class="card${isRun?' run':''}${hot?' hot':''}${fin?' fin':''}" data-id="${i.id}">
       <div class="bar" style="background:${c.c}"></div>
       <div class="body">
-        <div class="slot">${hm(st)}–${hm(en)}${fxTag}</div>
+        <div class="slot">${en-st<1?('✓ '+hm(en)):(hm(st)+'–'+hm(en))}${fxTag}</div>
         <div class="ttl">${tick}${bang}${esc(i.t)}</div>
         <div class="meta"><span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
           <span class="mins">${i.pn?i.pn+' 🍅 · ':''}${i.m} phút</span>${detOf(i,todayDow)?'<span class="dbadge">📋 chi tiết</span>':''}${quadHtml(i)}</div>
@@ -1466,9 +1504,11 @@ function renderStat(){
       <span class="v">${list.length} thẻ · ${dn} xong · ${mins?dur(mins):'—'}</span></div>
       <div class="track"><i style="width:${pq.toFixed(2)}%;background:${Q.c}"></i></div></div>`;}).join('');
   const rows=cats.slice().sort((a,b)=>(tot[b.k]||0)-(tot[a.k]||0)).map(c=>{
-    const v=tot[c.k]||0,p=used?v/used*100:0;
+    const v=tot[c.k]||0,p=used?v/used*100:0,g=goalOf(c.k);
+    const col=!g?'':(v>g?'#ff7b7d':(v>=g*0.9?'#5fd97f':'var(--mu)'));
     return `<div class="srow"><div class="t"><span class="dot" style="background:${c.c}"></span><span>${esc(c.n)}</span>
-      <span class="v">${v?dur(v):'—'} · ${p.toFixed(0)}%</span></div><div class="track"><i style="width:${p.toFixed(2)}%;background:${c.c}"></i></div></div>`;}).join('');
+      <span class="v"${col?` style="color:${col}"`:''}>${v?dur(v):'—'}${g?' / '+dur(g):''} · ${p.toFixed(0)}%</span></div>
+      <div class="track"><i style="width:${p.toFixed(2)}%;background:${c.c}"></i></div></div>`;}).join('');
   document.getElementById('pane-stat').innerHTML=
     `<div class="tot"><div><b>${dur(used)}</b><span>đã xếp lịch</span></div><div><b>${dur(1440-used)}</b><span>còn trống</span></div><div><b>${items.length}</b><span>thẻ hôm nay</span></div></div>
      <div class="tot"><div><b style="color:var(--ok)">${nd}</b><span>hoàn thành ✓</span></div><div><b style="color:#ff7b7d">${nc}</b><span>đã huỷ ✗</span></div>
@@ -1503,7 +1543,7 @@ document.getElementById('dDows').innerHTML=[1,2,3,4,5,6,0].map(d=>`<button type=
 function quickVals(){ return form.unit==='pom'?[1,2,3,4,6,8]:[15,30,45,60,90,120]; }
 function paintCats(){
   document.getElementById('fCats').innerHTML=
-    allCats().map(c=>`<button type="button" data-k="${c.k}"><span class="dot" style="background:${c.c}"></span>${esc(c.n)}</button>`).join('')
+    allCats().map(c=>`<button type="button" data-k="${c.k}" title="${esc(c.n)}"><span class="dot" style="background:${c.c}"></span><span class="nm2">${esc(c.n)}</span></button>`).join('')
     +'<button type="button" class="plus" id="fAddCat">＋ Thêm phân loại</button>';
   document.querySelectorAll('#fCats [data-k]').forEach(b=>{
     const on=b.dataset.k===form.k,c=CATof(b.dataset.k).c;
@@ -1751,12 +1791,22 @@ for(const ev of['pointerup','pointercancel'])listEl.addEventListener(ev,endDrag)
 
 /* ===================== KHOÁ APP ===================== */
 let pwMode='unlock';
+const PWRULE='Mật khẩu cần ít nhất 6 ký tự, có cả chữ và ít nhất một số hoặc ký tự đặc biệt.';
+function pwBad(v){
+  if(!v||v.length<6) return 'Mật khẩu phải từ 6 ký tự trở lên.';
+  if(!/[A-Za-zÀ-ỹ]/.test(v)) return 'Phải có ít nhất một chữ cái.';
+  if(!/[0-9]|[^A-Za-z0-9À-ỹ]/.test(v)) return 'Phải có ít nhất một số hoặc ký tự đặc biệt (VD: @ # !).';
+  return '';
+}
 function openPw(mode){
   pwMode=mode;
-  document.getElementById('pwTitle').textContent=mode==='unlock'?'Nhập mật khẩu để mở khoá':'Đặt mật khẩu trước khi khoá';
-  document.getElementById('pwOk').textContent=mode==='unlock'?'Mở khoá':'Lưu & khoá';
+  const set=mode!=='unlock';
+  document.getElementById('pwTitle').textContent=set?(state.lockPwd?'Đổi mật khẩu':'Đặt mật khẩu'):'Nhập mật khẩu để mở khoá';
+  document.getElementById('pwOk').textContent=set?(state.lockPwd?'Lưu mật khẩu mới':'Lưu & khoá'):'Mở khoá';
   document.getElementById('pwInp').value='';
-  document.getElementById('pwStat').textContent=mode==='unlock'?' ':'Mật khẩu này dùng để bỏ khoá sau đó.';
+  document.getElementById('pwInp2').value='';
+  document.getElementById('pwInp2').style.display=set?'block':'none';
+  document.getElementById('pwStat').textContent=set?PWRULE:' ';
   document.getElementById('scrim3').classList.add('on');
   document.getElementById('sheet3').classList.add('on');
   setTimeout(()=>document.getElementById('pwInp').focus(),250);
@@ -1769,15 +1819,22 @@ function closePw(){
 document.getElementById('pwCancel').addEventListener('click',closePw);
 document.getElementById('scrim3').addEventListener('click',closePw);
 document.getElementById('pwOk').addEventListener('click',()=>{
-  const v=document.getElementById('pwInp').value;
-  if(pwMode==='set'){
-    if(!v){document.getElementById('pwStat').textContent='Hãy nhập mật khẩu.';return;}
-    state.lockPwd=v;save();closePw();doLock();
+  const v=document.getElementById('pwInp').value, v2=document.getElementById('pwInp2').value;
+  const st=document.getElementById('pwStat');
+  if(pwMode!=='unlock'){
+    const bad=pwBad(v);
+    if(bad){st.textContent=bad;return;}
+    if(v!==v2){st.textContent='Hai lần nhập chưa khớp nhau.';return;}
+    const first=!state.lockPwd;
+    state.lockPwd=v;save();paintVoice();closePw();
+    LOG('INFO',first?'Đã đặt mật khẩu khoá app':'Đã đổi mật khẩu khoá app');
+    if(pwMode==='set') doLock();
   }else{
-    if(v!==state.lockPwd){document.getElementById('pwStat').textContent='Sai mật khẩu.';LOG('WARN','Nhập sai mật khẩu mở khoá');return;}
+    if(v!==state.lockPwd){st.textContent='Sai mật khẩu.';LOG('WARN','Nhập sai mật khẩu mở khoá');return;}
     closePw();doUnlock();
   }
 });
+document.getElementById('lockSet').addEventListener('click',()=>openPw('change'));
 function doLock(){
   if(BR&&BR.lock){ try{ BR.lock(); locked=true; LOG('INFO','🔒 Đã ghim màn hình'); }catch(e){ LOG('ERROR','Khoá lỗi: '+(e.message||e)); } }
   else { locked=true; LOG('WARN','Bản web không ghim được màn hình, chỉ đánh dấu khoá'); }
@@ -1809,8 +1866,7 @@ function paintVoice(){
   document.getElementById('vVolN').textContent=Math.round(v.vol*100)+'%';
   document.getElementById('vRate').value=Math.round(v.rate*100);
   document.getElementById('vRateN').textContent=v.rate.toFixed(1)+'×';
-  document.getElementById('lockPwd').value=state.lockPwd||'';
-  document.getElementById('lockStat').textContent=state.lockPwd?'Đã đặt mật khẩu.':'Chưa đặt mật khẩu.';
+  document.getElementById('lockStat').textContent=state.lockPwd?'Đã đặt mật khẩu ('+state.lockPwd.length+' ký tự).':'Chưa đặt mật khẩu.';
   fillDevVoices();
 }
 function fillDevVoices(){
@@ -1843,8 +1899,7 @@ document.getElementById('vRate').addEventListener('input',e=>{
   state.voice.rate=Number(e.target.value)/100;
   document.getElementById('vRateN').textContent=state.voice.rate.toFixed(1)+'×';save();});
 document.getElementById('vTest').addEventListener('click',()=>{setVStat('Đang thử…');speak('start',{ten:'Thiền buổi sáng',gio:'45 phút'});});
-document.getElementById('lockPwd').addEventListener('input',e=>{state.lockPwd=e.target.value;save();
-  document.getElementById('lockStat').textContent=state.lockPwd?'Đã đặt mật khẩu.':'Chưa đặt mật khẩu.';});
+
 function perm(fn,name){
   const el=document.getElementById('permStat');
   if(BR&&BR[fn]){try{BR[fn]();el.textContent='Đã mở màn hình cấp quyền: '+name;LOG('INFO','Xin quyền: '+name);}catch(e){el.textContent='Lỗi: '+(e.message||e);}}
@@ -1853,6 +1908,35 @@ function perm(fn,name){
 document.getElementById('pNoti').addEventListener('click',()=>perm('askNotify','thông báo'));
 document.getElementById('pBat').addEventListener('click',()=>perm('askBattery','tắt tối ưu pin'));
 document.getElementById('pAlarm').addEventListener('click',()=>perm('askAlarm','báo thức chính xác'));
+function paintGoals(){
+  const cats=allCats(), items=visible(), act={};
+  items.forEach(i=>{act[i.k]=(act[i.k]||0)+Number(i.m);});
+  const tot=goalTotal();
+  document.getElementById('goalBar').innerHTML=
+    cats.filter(c=>goalOf(c.k)).map(c=>`<i style="width:${(goalOf(c.k)/1440*100).toFixed(2)}%;background:${c.c}" title="${esc(c.n)}"></i>`).join('')
+    +`<i style="flex:1;background:#202735"></i>`;
+  document.getElementById('goalSum').innerHTML= tot
+    ? `Đã đặt <b>${dur(tot)}</b> / 24h · còn trống <b>${dur(Math.max(0,1440-tot))}</b>`
+      +(tot>1440?' <span style="color:#ff7b7d">· vượt quá 24 giờ!</span>':'')
+    : 'Chưa đặt ước lượng nào.';
+  document.getElementById('goalList').innerHTML=cats.map(c=>{
+    const g=goalOf(c.k), a=act[c.k]||0;
+    const col=!g?'var(--mu)':(a>g?'#ff7b7d':(a>=g*0.9?'#5fd97f':'var(--mu)'));
+    return `<div class="grow2"><span class="dot" style="background:${c.c}"></span>
+      <span class="nm3">${esc(c.n)}</span>
+      <span class="ac" style="color:${col}">thực tế ${a?dur(a):'—'}</span>
+      <input type="number" min="0" max="24" step="0.25" data-goal="${c.k}" value="${g?(g/60):''}" placeholder="0"><span class="hh">giờ</span></div>`;}).join('');
+}
+document.getElementById('goalList').addEventListener('input',e=>{
+  const t=e.target.closest('[data-goal]'); if(!t) return;
+  const h=Math.max(0,Math.min(24,Number(t.value)||0));
+  state.goals=state.goals||{};
+  if(h) state.goals[t.dataset.goal]=Math.round(h*60); else delete state.goals[t.dataset.goal];
+  save(); renderWheel(); renderStat();
+  document.getElementById('goalBar').innerHTML=allCats().filter(c=>goalOf(c.k)).map(c=>`<i style="width:${(goalOf(c.k)/1440*100).toFixed(2)}%;background:${c.c}"></i>`).join('')+'<i style="flex:1;background:#202735"></i>';
+  const tot=goalTotal();
+  document.getElementById('goalSum').innerHTML=tot?`Đã đặt <b>${dur(tot)}</b> / 24h · còn trống <b>${dur(Math.max(0,1440-tot))}</b>`+(tot>1440?' <span style="color:#ff7b7d">· vượt quá 24 giờ!</span>':''):'Chưa đặt ước lượng nào.';
+});
 function paintMsgs(){
   document.getElementById('msgList').innerHTML=MSGDEF.map(([k,label])=>
     `<div class="msg"><div class="k">${esc(label)}</div><textarea data-msg="${k}" rows="2">${esc(state.msg[k]!=null?state.msg[k]:DEFMSG[k])}</textarea></div>`).join('');
@@ -1888,7 +1972,7 @@ const BKV=4;
 function backupObj(){
   return {app:'nhipngay',v:BKV,at:new Date().toISOString(),
     data:{items:state.items,cats:state.cats,start:state.start,voice:state.voice,msg:state.msg,
-          lockPwd:state.lockPwd,hist:state.hist,rec:state.rec}};
+          lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,goals:state.goals}};
 }
 const bkName=()=>{const d=new Date();return 'nhipngay-saoluu-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+'.json';};
 function bkStat(t){const el=document.getElementById('bkStat');if(el)el.textContent=t;}
@@ -1905,6 +1989,7 @@ function applyBackup(txt){
   state.msg=d.msg||{};
   state.lockPwd=d.lockPwd||'';
   state.hist=d.hist||(d.st&&d.st.d?{[d.st.d]:d.st.map}:{});
+  state.goals=d.goals||{};
   state.rec=(d.rec&&d.rec.d===d10())?d.rec:{d:d10(),map:{}};
   state.fired={d:d10(),ids:[]};
   state.items=state.items.map(i=>{const x={...i};
@@ -2103,7 +2188,7 @@ addEventListener('visibilitychange',()=>{ if(!document.hidden){ if(run) step(); 
 function start(d){
   if(d&&Array.isArray(d.items)) state={...state,...d,voice:{...state.voice,...(d.voice||{})}};
   seedHistory();
-  render();paintVoice();paintMsgs();paintLog();
+  render();paintVoice();paintGoals();paintMsgs();paintLog();
   LOG('INFO','Mở app · '+visible().length+' thẻ hôm nay · giọng '+(state.voice.on?state.voice.engine:'tắt')
     +' · native '+(BR?'CÓ':'KHÔNG')+' · TTS native '+(BR&&BR.speak?'CÓ':'KHÔNG'));
   if(BR&&BR.path){try{document.getElementById('lgPath').textContent='File nhật ký: '+BR.path();}catch(_){}}
