@@ -1078,8 +1078,10 @@ const goalTotal=()=>allCats().reduce((a,c)=>a+goalOf(c.k),0);
 const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const hm=min=>{const m=Math.round(((min%1440)+1440)%1440);return pad(Math.floor(m/60))+':'+pad(m%60);};
 const toMin=s=>{const[h,m]=String(s).split(':').map(Number);return h*60+m;};
-const dur=m=>m>=60?(m%60?Math.floor(m/60)+'h'+pad(m%60):Math.floor(m/60)+'h'):m+'p';
-const durVi=m=>m>=60?(m%60?Math.floor(m/60)+' giờ '+(m%60)+' phút':Math.floor(m/60)+' giờ'):m+' phút';
+const dur=mm=>{const m=Math.max(0,Math.round(mm));
+  return m>=60?(m%60?Math.floor(m/60)+'h'+pad(m%60):Math.floor(m/60)+'h'):m+'p';};
+const durVi=mm=>{const m=Math.max(0,Math.round(mm));
+  return m>=60?(m%60?Math.floor(m/60)+' giờ '+(m%60)+' phút':Math.floor(m/60)+' giờ'):m+' phút';};
 const startMin=()=>toMin(state.start||'05:00');
 const nowMin=()=>{const d=new Date();const w=d.getHours()*60+d.getMinutes()+d.getSeconds()/60;
   return (((w-DAYSTART)%1440)+1440)%1440;};                 /* phút kể từ giờ Bắt đầu */
@@ -1271,15 +1273,18 @@ function schedule(items){
     if(r.en<=N) r.miss=r.miss||1;
   }
   /* chồng giờ: thẻ nào chạy lố sang mốc giờ của thẻ cố định phía sau */
-  const fxRows=rows.filter(r=>r.i.fx&&!isPlanCard(r.i));
+  const fxRows=rows.filter(r=>r.i.fx&&!isPlanCard(r.i)&&!r.status&&!(run&&run.id===r.i.id))
+                   .map(r=>({i:r.i,at:offOf(r.i.fx)}));
   for(const r of rows){
-    r.clash=null; if(r.status) continue;
+    r.clash=null;
+    if(r.status||r.miss) continue;
+    if(run&&run.id===r.i.id) continue;            /* thẻ đang chạy không tính chồng giờ */
     let hit=null;
     for(const f of fxRows){
       if(f.i.id===r.i.id) continue;
-      if(f.st>r.st&&f.st<r.en&&(!hit||f.st<hit.st)) hit=f;
+      if(f.at>r.st&&f.at<r.en&&(!hit||f.at<hit.at)) hit=f;
     }
-    if(hit) r.clash={t:hit.i.t,fx:hit.i.fx,lo:r.en-hit.st};
+    if(hit) r.clash={t:hit.i.t,fx:hit.i.fx,lo:Math.round(r.en-hit.at)};
   }
   let prev=null;
   for(const r of rows){ r.gap=prev==null?0:Math.max(0,r.st-prev); prev=r.en+GAP; }
@@ -1545,9 +1550,25 @@ const totalSec=()=>!run?1:run.segs.reduce((a,x)=>a+x[1],0)*60;
 function nextAfter(id){const rows=schedule(visible());const k=rows.findIndex(r=>r.i.id===id);
   for(let j=k+1;j<rows.length;j++) if(!rows[j].status) return rows[j];
   return null;}
+function warnOverrun(i){                  /* chạy trễ -> báo ngay sẽ lố sang thẻ cố định nào */
+  if(isPlanCard(i)||!Number(i.m)) return;
+  const N=nowMin(), en=N+Number(i.m);
+  let hit=null;
+  for(const x of visible()){
+    if(x.id===i.id||!x.fx||isPlanCard(x)||stOf(x.id)) continue;
+    const at=offOf(x.fx);
+    if(at>N&&at<en&&(!hit||at<hit.at)) hit={x,at};
+  }
+  if(!hit) return;
+  const lo=Math.round(en-hit.at), vua=Math.max(1,Math.floor(hit.at-N));
+  toast('⚠ Chạy đủ '+i.m+' phút sẽ lố '+lo+' phút sang "'+hit.x.t+'" lúc '+hit.x.fx
+       +'. Muốn vừa khít thì rút còn '+vua+' phút.');
+  LOG('WARN','Chạy trễ "'+i.t+'": lố '+lo+' phút sang "'+hit.x.t+'" ('+hit.x.fx+'), vừa khít là '+vua+' phút');
+}
 function startRun(id,silent){
   const i=state.items.find(x=>x.id===id); if(!i) return;
   if(isPlanCard(i)){ openPlan(id); return; }       /* thẻ Lên Lịch: mở bảng, không đếm ngược */
+  setTimeout(()=>{try{warnOverrun(i);}catch(e){}},1200);
   if(run) stopRun(false);
   pending=null; delete snooze[id];
   const segs=segsOf(i);
