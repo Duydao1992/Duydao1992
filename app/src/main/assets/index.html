@@ -1286,8 +1286,12 @@ function schedule(items){
     }
     if(hit) r.clash={t:hit.i.t,fx:hit.i.fx,lo:Math.round(r.en-hit.at)};
   }
+  /* khoảng trống tính từ MỐC XA NHẤT đã dùng, để thẻ chồng giờ không đẻ ra chỗ trống ảo */
   let prev=null;
-  for(const r of rows){ r.gap=prev==null?0:Math.max(0,r.st-prev); prev=r.en+GAP; }
+  for(const r of rows){
+    r.gap=prev==null?0:Math.max(0,r.st-prev);
+    prev=prev==null?r.en+GAP:Math.max(prev,r.en+GAP);
+  }
   return rows;
 }
 let lateCount=0;
