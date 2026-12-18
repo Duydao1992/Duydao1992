@@ -420,17 +420,17 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .grow:last-child{border-bottom:0}
 .grow.head{background:var(--s2);position:sticky;top:0;z-index:2}
 .grow.foot{background:var(--s2)}
-.gname{flex:1;min-width:0;padding:9px 8px 9px 11px;display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.3}
+.gname{flex:1;min-width:0;padding:9px 6px 9px 10px;display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.3}
 .gname .dot{width:8px;height:8px;border-radius:3px;flex:0 0 auto}
 .gname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gc{width:31px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:14px;border-left:1px solid #222935}
-.gc.hd{font-size:10.5px;font-weight:700;color:var(--mu);padding:7px 0}
+.gc{width:33px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:14px;border-left:1px solid #222935;overflow:hidden}
+.gc.hd{flex-direction:column;gap:1px;font-size:10.5px;font-weight:700;color:var(--mu);padding:7px 0;line-height:1.1}
 .gc.hd.now{color:var(--tx)}
-.gc.hd b{display:block;font-size:9px;font-weight:500;color:#5c6679;margin-top:2px}
+.gc.hd b{font-size:8px;font-weight:500;color:#5c6679;letter-spacing:-.2px}
 .gc.v{color:var(--ok)}.gc.x{color:#ff7b7d}.gc.m{color:#6b7488}.gc.n{color:#2b3240}.gc.f{color:#3a4356}
 .gc.tdy{background:rgba(255,255,255,.04)}
-.gstreak{width:46px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:var(--mu);border-left:1px solid #222935;font-variant-numeric:tabular-nums}
-.gleg{display:flex;flex-wrap:wrap;gap:12px;font-size:10.5px;color:var(--mu);padding:11px 2px 0;line-height:1.4}
+.gstreak{width:42px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:var(--mu);border-left:1px solid #222935;font-variant-numeric:tabular-nums}
+.gleg{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:10.5px;color:var(--mu);padding:11px 2px 0;line-height:1.4}
 .gleg b{font-weight:400}
 .hbNote{font-size:11px;color:var(--mu);text-align:center;margin-top:12px;line-height:1.5}
 .hbNote button{background:rgba(255,77,79,.1);border:1px solid rgba(255,77,79,.3);color:#ff7b7d;border-radius:11px;padding:9px 14px;font-size:11.5px;font-weight:600;margin-top:8px}
@@ -1283,11 +1283,11 @@ function renderHabit(){
       ${rows||'<div class="grow"><div class="gname" style="color:var(--mu)">Chưa có nhiệm vụ nào lặp trong tuần.</div></div>'}
       <div class="grow foot"><div class="gname" style="font-size:10.5px;color:var(--mu);font-weight:700">TỔNG MỖI NGÀY</div>${foot}<div class="gstreak">${totDone}</div></div>
     </div>
-    <div class="gleg"><span class="gc v" style="width:auto;border:0;display:inline">✓</span><b>hoàn thành</b>
-      <span class="gc x" style="width:auto;border:0;display:inline">✗</span><b>huỷ</b>
-      <span class="gc m" style="width:auto;border:0;display:inline">○</span><b>bỏ lỡ</b>
-      <span class="gc f" style="width:auto;border:0;display:inline">◌</span><b>chưa tới lượt</b>
-      <span class="gc n" style="width:auto;border:0;display:inline">·</span><b>ngày không lặp</b></div>
+    <div class="gleg"><span style="color:var(--ok)">✓</span><b>hoàn thành</b>
+      <span style="color:#ff7b7d">✗</span><b>huỷ</b>
+      <span style="color:#6b7488">○</span><b>bỏ lỡ</b>
+      <span style="color:#3a4356">◌</span><b>chưa tới lượt</b>
+      <span style="color:#2b3240">·</span><b>ngày không lặp</b></div>
     ${state.seeded?'<div class="hbNote">Các ô trước hôm nay là <b>dữ liệu mẫu</b> để bạn xem thử.<br><button id="hbClear" type="button">Xoá dữ liệu mẫu</button></div>':''}`;
   const hc=document.getElementById('hbClear');
   if(hc) hc.addEventListener('click',()=>{ state.hist={}; state.seeded=false; save(); render(); LOG('INFO','Đã xoá dữ liệu mẫu theo dõi'); });
