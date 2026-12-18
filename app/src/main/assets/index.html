@@ -1175,7 +1175,23 @@ function schedule(items){
   const MINPART=15;                 /* không cắt vụn dưới 15 phút */
   for(const i of items){
     let st,en, m=Number(i.m)||0, p1=null;
-    if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; }
+    if(run&&run.id===i.id){                 /* thẻ đang chạy: bắt đầu từ bây giờ, còn bao nhiêu tính bấy nhiêu */
+      st=Math.round(N); m=Math.max(1,Math.round(remainSec()/60));
+      const conf=used.filter(b=>st<b.e&&st+m>b.s);
+      if(conf.length){
+        const first=conf.reduce((a,b)=>b.s<a.s?b:a);
+        const room=Math.round(first.s-st);
+        if(room>=MINPART&&m-room>=MINPART){  /* cắt: chạy sát giờ thẻ khoá, phần còn lại làm sau */
+          p1={s:st,e:first.s}; used.push({s:p1.s,e:p1.e});
+          m-=room; st=first.e+GAP;
+          let g2=0;
+          while(g2++<200){ const c2=used.filter(b=>st<b.e&&st+m>b.s); if(!c2.length) break;
+            st=c2.reduce((a,b)=>b.e>a.e?b:a).e+GAP; }
+        }
+      }
+      en=st+m; used.push({s:p1?p1.s:st,e:en});
+    }
+    else if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; }
     else {
       st=t;
       let g=0;                       /* né thẻ cố định lẫn thẻ đã xếp; khe vừa thì cắt đôi */
@@ -1184,9 +1200,9 @@ function schedule(items){
         if(!conf.length) break;
         const first=conf.reduce((a,b)=>b.s<a.s?b:a);    /* khối chắn SỚM NHẤT */
         const last=conf.reduce((a,b)=>b.e>a.e?b:a);
-        const room=Math.floor(first.s-st);
+        const room=Math.round(first.s-st);
         if(!p1&&room>=MINPART&&m-room>=MINPART){        /* phần 1 lấp đúng khe trước thẻ khoá */
-          p1={s:st,e:st+room}; used.push({s:p1.s,e:p1.e});
+          p1={s:st,e:first.s}; used.push({s:p1.s,e:p1.e});
           m-=room; st=first.e+GAP; continue;
         }
         st=last.e+GAP;
@@ -1282,7 +1298,6 @@ function schedule(items){
      thẻ cố định đứng đúng mốc giờ, thẻ không cố định nối tiếp ngay sau thẻ phía trên. */
   if(state.autoP===false){
     for(const r of rows){
-      if(run&&run.id===r.i.id) continue;            /* thẻ đang chạy giữ giờ thật */
       const q=plan[r.i.id]; if(q){ r.st=q.st; r.en=q.en; }
       r.late=false; r.pushed=false; r.rank=-1;
       if(r.miss===2) r.miss=0;                      /* không còn khái niệm hết giờ trong ngày */
@@ -1291,7 +1306,6 @@ function schedule(items){
   for(const r of rows.slice()){                 /* thẻ bị cắt đôi -> thêm hàng phần 2 */
     const p2=part2[r.i.id];
     if(!p2||r.status||r.miss) continue;
-    if(run&&run.id===r.i.id) continue;
     r.part=1; r.parts=2; r.pmin=Math.round(r.en-r.st);
     rows.push({...r,st:p2.st,en:p2.en,part:2,parts:2,pmin:Math.round(p2.en-p2.st),clash:null,gap:0});
   }
@@ -2103,6 +2117,7 @@ function renderList(){
     const g=Math.round(r.gap||0);
     const restRow=idx===0?'' : (g<=0 ? ''
       : g<=GAP ? `<div class="rest">· nghỉ ${g} phút ·</div>`
+      : st<=nowMin()+1 ? `<div class="rest">· trống ${dur(g)} đã trôi qua ·</div>`
       : `<div class="freegap"><span>⌛</span> Còn trống <b>${dur(g)}</b> · có thể xếp thêm việc</div>`);
     let pom='<div class="pom"></div>';
     const segs=segsOf(i);
