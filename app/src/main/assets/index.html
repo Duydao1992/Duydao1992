@@ -863,6 +863,8 @@ const MSGDEF=[
   ['allDone',   'Xong tất cả ({ten})',                           'Đã xong {ten}. Anh đã hoàn thành tất cả nhiệm vụ hôm nay, chúc mừng anh, anh thật là giỏi.'],
   ['restEnd',   'Hết 5 phút nghỉ giữa hai thẻ ({tiep})',         'Hết giờ nghỉ rồi nha anh. Nhiệm vụ kế là {tiep}, mình vào việc thôi.'],
   ['late',      'Trễ giờ, đẩy việc sau ({ten}, {luc})',          'Nhiệm vụ {ten} đã trễ so với {luc}. Em đẩy các nhiệm vụ phía sau lùi lại cho khớp nha anh.'],
+  ['interrupt', 'Giờ cố định cắt ngang ({ten}, {cu}, {luc})',     'Đã tới giờ cố định {ten} lúc {luc}. Em tạm gác {cu} lại, mình làm {ten} trước nha anh.'],
+  ['resumePrev','Quay lại việc dang dở ({cu}, {ten}, {con})',     'Xong {cu} rồi. Mình quay lại làm tiếp {ten}, còn khoảng {con} phút nữa nha anh.'],
   ['pause',     'Tạm dừng ({ten})',                              'Em tạm dừng {ten} nha anh. Anh bấm nút chạy tiếp thì em tính giờ lại.'],
   ['resume',    'Chạy tiếp ({ten}, {con})',                      'Mình làm tiếp {ten} nha anh, còn {con} phút nữa.'],
   ['stop',      'Để làm sau ({ten})',                            'Em để {ten} lại làm sau nha anh. Nhiệm vụ này chưa được đánh dấu gì cả.'],
@@ -1297,7 +1299,7 @@ const totalSec=()=>!run?1:run.segs.reduce((a,x)=>a+x[1],0)*60;
 function nextAfter(id){const rows=schedule(visible());const k=rows.findIndex(r=>r.i.id===id);
   for(let j=k+1;j<rows.length;j++) if(!rows[j].status) return rows[j];
   return null;}
-function startRun(id){
+function startRun(id,silent){
   const i=state.items.find(x=>x.id===id); if(!i) return;
   if(run) stopRun(false);
   pending=null; delete snooze[id];
@@ -1307,7 +1309,7 @@ function startRun(id){
   const left=pr&&pr.left>0?pr.left:segs[idx][1]*60;
   run={id,segs,idx,endAt:Date.now()+left*1000,paused:false,pLeft:0,worked:pr?(pr.worked||0):0,warned:false,startMin:nowMin()};
   if(pr) LOG('INFO','Chạy tiếp "'+i.t+'" từ chỗ đang dở — còn '+Math.round(left/60)+' phút');
-  speak(i.k==='cv'?'start':'habitStart',{ten:i.t,gio:durVi(Number(i.m))});
+  if(!silent) speak(i.k==='cv'?'start':'habitStart',{ten:i.t,gio:durVi(Number(i.m))});
   if(tick) clearInterval(tick); tick=setInterval(step,1000);
   LOG('INFO','Bắt đầu "'+i.t+'" — '+i.m+' phút, '+segs.length+' đoạn'+(i.pn?(' ('+i.pn+' pomodoro)'):''));
   openFocus(); pushPlan(); renderAll();
@@ -1322,6 +1324,7 @@ function stopRun(say){
   LOG('INFO','Dừng'+(i?' "'+i.t+'"':''));
   run=null; if(tick){clearInterval(tick);tick=null;}
   closeFocus(); pushPlan(); renderAll();
+  if(i&&i.fx) resumeAfter(i);
 }
 function finishItem(id,how){
   const i=state.items.find(x=>x.id===id); if(!i) return;
@@ -1343,6 +1346,22 @@ function finishItem(id,how){
     speak('cancel',{ten:i.t});
   }
   closeFocus(); save(); pushPlan(); renderAll();
+  resumeAfter(i);
+}
+/* quay lại việc bị thẻ 🔒 cắt ngang */
+function resumeAfter(justDone){
+  const R=state.resume;
+  if(!R||!R.id) return;
+  state.resume=null; save();
+  const i=state.items.find(x=>x.id===R.id);
+  if(!i||stOf(i.id)) return;
+  const pr=(state.prog||{})[i.id];
+  const con=pr?Math.max(1,Math.round(pr.left/60)):Number(i.m);
+  LOG('INFO','↩ Quay lại việc dang dở "'+i.t+'" — còn '+con+' phút');
+  setTimeout(()=>{
+    speak('resumePrev',{cu:justDone?justDone.t:'',ten:i.t,con});
+    setTimeout(()=>startRun(i.id,true),1500);
+  },1200);
 }
 function step(){
   if(!run) return;
@@ -1380,9 +1399,38 @@ function togglePause(){
 function clockWatch(){
   if(state.rec.d!==d10()){ state.rec={d:d10(),map:{}}; state.fired={d:d10(),ids:[]}; save(); }
   const N=nowMin();
+
+  /* --- thẻ 🔒 tới giờ: cắt ngang việc đang chạy, làm nó trước --- */
+  for(const r of schedule(visible())){
+    const i=r.i;
+    if(!i.fx||r.status) continue;
+    if((state.fired.ids||[]).includes(i.id)) continue;
+    const f=toMin(i.fx);
+    if(N<f||N>=f+2) continue;
+    state.fired.ids.push(i.id);
+    if(run&&run.id===i.id){ save(); break; }
+    if(run){
+      const cu=state.items.find(x=>x.id===run.id);
+      state.resume={id:run.id,name:cu?cu.t:''};
+      LOG('INFO','🔒 '+hm(f)+' cắt ngang "'+(cu?cu.t:'')+'" → ưu tiên "'+i.t+'"');
+      stopRun(false);                                  /* tiến độ được lưu lại */
+      speak('interrupt',{ten:i.t,cu:cu?cu.t:'việc đang làm',luc:hm(f)});
+    }else{
+      state.resume=null;
+      LOG('INFO','🔒 Tới giờ cố định "'+i.t+'" ('+hm(f)+')');
+      speak('due',{ten:i.t,luc:hm(f),gio:durVi(Number(i.m))});
+    }
+    if(BR&&BR.notify){try{BR.notify('🔒 Tới giờ cố định: '+i.t,hm(f)+' · '+i.m+' phút');}catch(_){}}
+    save();
+    setTimeout(()=>startRun(i.id,true),1200);          /* vào việc cố định ngay */
+    renderQuest(); renderList(); pushPlan();
+    return;
+  }
+
   const due=schedule(visible()).slice().sort((a,b)=>(b.i.fx?1:0)-(a.i.fx?1:0));
   for(const r of due){
     if(r.status||(state.fired.ids||[]).includes(r.i.id)) continue;
+    if(run&&run.id===r.i.id) continue;
     if(snooze[r.i.id]&&Date.now()<snooze[r.i.id]) continue;
     const win=r.i.fx?Math.max(2,Number(r.i.m)):2;   /* thẻ giờ cố định: nhắc suốt khung giờ của nó */
     if(N>=r.st&&N<r.st+win){
