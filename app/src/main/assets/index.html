@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Nhịp Ngày — Lịch công việc & thói quen</title>
+<meta name="claude:search" content="Ứng dụng lịch ngày cá nhân: thêm công việc và thói quen thành các thẻ ngang có phân loại màu, số phút và khung giờ tự ước lượng, kéo thả để đổi thứ tự. Đầu trang có biểu đồ tròn 24 giờ chia tỉ lệ theo 8 nhóm phân loại. Mỗi thẻ có nút lặp cả tuần hoặc chỉ hôm nay, cùng tab tuần và tab thống kê. Giống một app quản lý thói quen hay time-blocking trên điện thoại.">
+<style>
+/* be-vietnam-pro-vietnamese-400-normal */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/be-vietnam-pro-vietnamese-400-normal.woff2) format('woff2');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+
+/* be-vietnam-pro-latin-ext-400-normal */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/be-vietnam-pro-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* be-vietnam-pro-latin-400-normal */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/be-vietnam-pro-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* be-vietnam-pro-vietnamese-500-normal */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(fonts/be-vietnam-pro-vietnamese-500-normal.woff2) format('woff2');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+
+/* be-vietnam-pro-latin-ext-500-normal */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(fonts/be-vietnam-pro-latin-ext-500-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* be-vietnam-pro-latin-500-normal */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(fonts/be-vietnam-pro-latin-500-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* be-vietnam-pro-vietnamese-600-normal */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/be-vietnam-pro-vietnamese-600-normal.woff2) format('woff2');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+
+/* be-vietnam-pro-latin-ext-600-normal */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/be-vietnam-pro-latin-ext-600-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* be-vietnam-pro-latin-600-normal */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/be-vietnam-pro-latin-600-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* be-vietnam-pro-vietnamese-700-normal */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/be-vietnam-pro-vietnamese-700-normal.woff2) format('woff2');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+
+/* be-vietnam-pro-latin-ext-700-normal */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/be-vietnam-pro-latin-ext-700-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* be-vietnam-pro-latin-700-normal */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/be-vietnam-pro-latin-700-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+</style>
+<style>
+:root{--bg:#0d1016;--s1:#161a22;--s2:#1e2430;--bd:#2b3240;--tx:#e9edf4;--mu:#8b95a7;--r:16px;
+--cv:#ff4d4f;--tu:#f2f4f8;--sk:#35c759;--gd:#a855f7;--st:#ff5fa2;--kh:#3b82f6;--tl:#94a3b8;--lh:#ff9500}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:"Be Vietnam Pro",system-ui,-apple-system,sans-serif}
+body{max-width:460px;margin:0 auto;padding-bottom:84px;overscroll-behavior-y:none}
+button,input,select{font-family:inherit;color:inherit}
+.mu{color:var(--mu)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:20;background:linear-gradient(var(--bg) 70%,transparent);padding:14px 16px 8px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;font-weight:700;margin:0;letter-spacing:-.2px}
+header .date{font-size:12px;color:var(--mu);margin-top:1px}
+.startbox{margin-left:auto;display:flex;align-items:center;gap:6px;background:var(--s1);border:1px solid var(--bd);border-radius:999px;padding:5px 10px}
+.startbox span{font-size:11px;color:var(--mu)}
+.startbox input{background:none;border:0;font-size:13px;font-weight:600;width:96px;padding:0}
+</style>
+<header>
+  <div>
+    <h1>Nhịp Ngày</h1>
+    <div class="date" id="dateLine">—</div>
+  </div>
+  <label class="startbox"><span>Bắt đầu</span><input type="time" id="startTime" value="05:00"></label>
+</header>
+
+<style>
+.wheelwrap{padding:4px 16px 2px;display:flex;align-items:center;gap:14px}
+.wheel{position:relative;width:168px;height:168px;flex:0 0 auto}
+.wheel svg{transform:rotate(-90deg);display:block}
+.wheel .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.wheel .mid b{font-size:22px;font-weight:700;letter-spacing:-.5px;line-height:1}
+.wheel .mid small{font-size:10px;color:var(--mu);margin-top:3px;display:block}
+.wheel .mid i{font-style:normal;font-size:10px;color:var(--mu);margin-top:6px;border-top:1px solid var(--bd);padding-top:5px}
+.legend{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.lg{display:flex;align-items:center;gap:7px;font-size:11.5px;line-height:1.1}
+.lg .dot{width:9px;height:9px;border-radius:3px;flex:0 0 auto}
+.lg .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg .vl{color:var(--mu);font-variant-numeric:tabular-nums;font-size:11px}
+.lg.off{opacity:.32}
+</style>
+<section class="wheelwrap">
+  <div class="wheel">
+    <svg width="168" height="168" viewBox="0 0 168 168">
+      <circle cx="84" cy="84" r="62" fill="none" stroke="#202735" stroke-width="20"></circle>
+      <g id="arcs"></g>
+      <g id="ticks"></g>
+    </svg>
+    <div class="mid"><b id="wUsed">0h</b><small>trong 24 giờ</small><i id="wFree">trống 24h</i></div>
+  </div>
+  <div class="legend" id="legend"></div>
+</section>
+
+<style>
+.tabs{display:flex;gap:6px;padding:10px 16px 6px}
+.tabs button{flex:1;background:var(--s1);border:1px solid var(--bd);color:var(--mu);border-radius:999px;padding:8px 0;font-size:12.5px;font-weight:600}
+.tabs button[aria-selected=true]{background:var(--tx);color:#0d1016;border-color:var(--tx)}
+.pane{display:none;padding:0 16px}
+.pane.on{display:block}
+</style>
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="today">Hôm nay</button>
+  <button role="tab" aria-selected="false" data-tab="week">Cả tuần</button>
+  <button role="tab" aria-selected="false" data-tab="stat">Thống kê</button>
+</nav>
+
+<style>
+.addbtn{width:100%;background:var(--s1);border:1px dashed var(--bd);color:var(--tx);border-radius:var(--r);padding:12px;font-size:13.5px;font-weight:600;margin-bottom:10px}
+.addbtn:active{background:var(--s2)}
+#list{display:flex;flex-direction:column;gap:9px;padding-bottom:6px}
+.card{position:relative;display:flex;align-items:stretch;background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;touch-action:pan-y}
+.card .bar{width:5px;flex:0 0 auto}
+.card .body{flex:1;min-width:0;padding:11px 10px 10px 11px}
+.card .ttl{font-size:14.5px;font-weight:600;line-height:1.25;padding-right:62px;word-break:break-word}
+.card .meta{display:flex;align-items:center;gap:7px;margin-top:7px}
+.chip{font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:999px;border:1px solid}
+.mins{font-size:11.5px;color:var(--mu);font-variant-numeric:tabular-nums}
+.slot{position:absolute;top:9px;right:10px;font-size:10px;color:var(--mu);font-variant-numeric:tabular-nums;letter-spacing:.2px}
+.rep{margin-left:auto;flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:5px 9px;border-radius:999px;background:var(--s2);border:1px solid var(--bd);color:var(--mu)}
+.rep.on{background:rgba(59,130,246,.14);border-color:rgba(59,130,246,.5);color:#8ab4ff}
+.grip{flex:0 0 auto;width:36px;display:flex;align-items:center;justify-content:center;color:#5c6679;font-size:17px;touch-action:none;cursor:grab;border-left:1px solid var(--bd)}
+.grip:active{cursor:grabbing;color:var(--tx)}
+.card.dragging{box-shadow:0 14px 34px rgba(0,0,0,.6);border-color:#4a556b;transform:scale(1.02);opacity:.97}
+.ph{border:1.5px dashed #3a4356;border-radius:var(--r);background:rgba(255,255,255,.02)}
+.hint{font-size:11px;color:var(--mu);text-align:center;padding:8px 4px 2px;line-height:1.5}
+.empty{text-align:center;color:var(--mu);font-size:13px;padding:26px 10px}
+</style>
+<div class="pane on" id="pane-today">
+  <button class="addbtn" id="openAdd">+ Thêm công việc / thói quen</button>
+  <div id="list"></div>
+  <div class="hint" id="hint">Giữ <b>⠿</b> bên phải thẻ rồi kéo lên xuống để đổi vị trí · Chạm vào thẻ để sửa hoặc xoá</div>
+</div>
+
+<style>
+.day{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);padding:11px 12px;margin-bottom:8px}
+.day.now{border-color:#3f4b63;background:var(--s2)}
+.day .top{display:flex;align-items:baseline;gap:8px}
+.day .nm{font-size:13.5px;font-weight:600}
+.day .tg{margin-left:auto;font-size:11.5px;color:var(--mu);font-variant-numeric:tabular-nums}
+.stack{display:flex;height:9px;border-radius:999px;overflow:hidden;background:#202735;margin-top:9px}
+.stack i{display:block;height:100%}
+</style>
+<div class="pane" id="pane-week"></div>
+
+<style>
+.srow{margin-bottom:12px}
+.srow .t{display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:5px}
+.srow .t .dot{width:10px;height:10px;border-radius:3px}
+.srow .t .v{margin-left:auto;color:var(--mu);font-variant-numeric:tabular-nums;font-size:11.5px}
+.srow .track{height:8px;background:#202735;border-radius:999px;overflow:hidden}
+.srow .track i{display:block;height:100%;border-radius:999px}
+.tot{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);padding:13px;margin-bottom:14px;display:flex;gap:16px}
+.tot div{flex:1}
+.tot b{display:block;font-size:19px;font-weight:700;letter-spacing:-.4px}
+.tot span{font-size:11px;color:var(--mu)}
+</style>
+<div class="pane" id="pane-stat"></div>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;opacity:0;pointer-events:none;transition:opacity .18s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:50%;bottom:0;width:100%;max-width:460px;transform:translate(-50%,102%);background:var(--s1);border:1px solid var(--bd);border-bottom:0;border-radius:22px 22px 0 0;z-index:41;transition:transform .22s cubic-bezier(.3,.9,.3,1);padding:8px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet.on{transform:translate(-50%,0)}
+.sheet .bar{width:38px;height:4px;border-radius:999px;background:var(--bd);margin:4px auto 12px}
+.sheet h2{font-size:15px;margin:0 0 12px;font-weight:700}
+.lb{font-size:11px;color:var(--mu);font-weight:600;margin:12px 0 7px;display:block}
+.inp{width:100%;background:var(--s2);border:1px solid var(--bd);border-radius:12px;padding:12px;font-size:14.5px}
+.inp:focus{outline:none;border-color:#4a556b}
+.cats{display:flex;flex-wrap:wrap;gap:7px}
+.cats button{background:var(--s2);border:1.5px solid var(--bd);border-radius:999px;padding:7px 11px;font-size:12px;font-weight:600;color:var(--mu);display:flex;align-items:center;gap:6px}
+.cats button .dot{width:9px;height:9px;border-radius:3px}
+.mins-row{display:flex;gap:7px;align-items:center}
+.mins-row .inp{width:86px;text-align:center;font-variant-numeric:tabular-nums}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.quick button{background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--mu);font-weight:600}
+.quick button.on{background:var(--tx);color:#0d1016;border-color:var(--tx)}
+.seg{display:flex;gap:7px}
+.seg button{flex:1;background:var(--s2);border:1.5px solid var(--bd);border-radius:12px;padding:11px;font-size:12.5px;font-weight:600;color:var(--mu)}
+.seg button.on{background:rgba(59,130,246,.15);border-color:rgba(59,130,246,.55);color:#8ab4ff}
+.acts{display:flex;gap:8px;margin-top:18px}
+.acts .save{flex:1;background:var(--tx);color:#0d1016;border:0;border-radius:13px;padding:14px;font-size:14.5px;font-weight:700}
+.acts .del{background:rgba(255,77,79,.12);color:#ff7b7d;border:1px solid rgba(255,77,79,.35);border-radius:13px;padding:0 16px;font-size:13px;font-weight:600}
+</style>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true">
+  <div class="bar"></div>
+  <h2 id="sheetTitle">Thêm thẻ mới</h2>
+  <label class="lb" for="fName">Tên thẻ</label>
+  <input class="inp" id="fName" placeholder="VD: Ngồi thiền buổi sáng" autocomplete="off">
+  <span class="lb">Phân loại</span>
+  <div class="cats" id="fCats"></div>
+  <span class="lb">Thời gian chạy (phút)</span>
+  <div class="mins-row">
+    <input class="inp" id="fMins" type="number" min="1" max="1440" step="5" value="30">
+    <div class="quick" id="fQuick"></div>
+  </div>
+  <span class="lb">Lặp lại</span>
+  <div class="seg">
+    <button id="fWeek" type="button">🔁 Cả tuần</button>
+    <button id="fDay" type="button" class="on">📍 Chỉ hôm nay</button>
+  </div>
+  <div class="acts">
+    <button class="del" id="fDel" type="button" hidden>Xoá</button>
+    <button class="save" id="fSave" type="button">Thêm vào ngày</button>
+  </div>
+</div>
+
+<style>
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:460px;background:rgba(13,16,22,.92);backdrop-filter:blur(14px);border-top:1px solid var(--bd);display:flex;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{flex:1;background:none;border:0;padding:9px 0 10px;color:var(--mu);font-size:10.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabbar button b{font-size:17px;font-weight:400;line-height:1}
+.tabbar button[aria-selected=true]{color:var(--tx)}
+</style>
+<nav class="tabbar" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="today"><b>◴</b>Hôm nay</button>
+  <button role="tab" aria-selected="false" data-tab="week"><b>▦</b>Cả tuần</button>
+  <button role="tab" aria-selected="false" data-tab="stat"><b>◍</b>Thống kê</button>
+</nav>
+
+<script>
+const CATS = [
+  {k:'cv', n:'Công việc',        c:'#ff4d4f'},
+  {k:'tu', n:'Tu hành',          c:'#f2f4f8'},
+  {k:'sk', n:'Sức khoẻ',         c:'#35c759'},
+  {k:'gd', n:'Gia đình',         c:'#a855f7'},
+  {k:'st', n:'Sở thích',         c:'#ff5fa2'},
+  {k:'kh', n:'Kế hoạch',         c:'#3b82f6'},
+  {k:'tl', n:'Trị liệu tâm lý',  c:'#94a3b8'},
+  {k:'lh', n:'Lực hấp dẫn',      c:'#ff9500'}
+];
+const CAT = Object.fromEntries(CATS.map(c=>[c.k,c]));
+const DOW = ['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'];
+const DOWS = ['CN','T2','T3','T4','T5','T6','T7'];
+const KEY = 'nhipngay.v1';
+const todayDow = new Date().getDay();
+
+const seed = [
+  {id:'s1', t:'Thiền & tụng kinh sáng',      k:'tu', m:45, w:true},
+  {id:'s2', t:'Chạy bộ + giãn cơ',           k:'sk', m:40, w:true},
+  {id:'s3', t:'Deep work — dự án chính',     k:'cv', m:180,w:true},
+  {id:'s4', t:'Viết mục tiêu & hình dung',   k:'lh', m:20, w:true},
+  {id:'s5', t:'Ăn trưa cùng gia đình',       k:'gd', m:60, w:true},
+  {id:'s6', t:'Họp & xử lý email',           k:'cv', m:90, w:false, d:todayDow},
+  {id:'s7', t:'Rà soát kế hoạch tuần',       k:'kh', m:45, w:false, d:todayDow},
+  {id:'s8', t:'Nhật ký cảm xúc',             k:'tl', m:25, w:true},
+  {id:'s9', t:'Đọc sách / vẽ',               k:'st', m:50, w:true}
+];
+
+let state = {items:seed.map(x=>({...x})), start:'05:00', tab:'today', seeded:true};
+try{ const raw = localStorage.getItem(KEY); if(raw){ const p=JSON.parse(raw); if(p&&Array.isArray(p.items)) state={...state,...p,tab:'today'}; } }catch(e){}
+const save = ()=>{ try{ localStorage.setItem(KEY, JSON.stringify({items:state.items,start:state.start,seeded:state.seeded})); }catch(e){} };
+
+const uid = ()=> 'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const pad = n=> String(n).padStart(2,'0');
+const hm  = min=>{ const m=((min%1440)+1440)%1440; return pad(Math.floor(m/60))+':'+pad(m%60); };
+const dur = m=> m>=60 ? (m%60 ? Math.floor(m/60)+'h'+pad(m%60) : Math.floor(m/60)+'h') : m+'p';
+const startMin = ()=>{ const [h,m]=(state.start||'05:00').split(':').map(Number); return h*60+m; };
+const onDay = d => state.items.filter(i=> i.w || i.d===d);
+const visible = ()=> onDay(todayDow);
+
+/* ---------- vòng tròn 24h ---------- */
+function renderWheel(){
+  const items = visible();
+  const tot = {}; CATS.forEach(c=>tot[c.k]=0);
+  items.forEach(i=> tot[i.k] += Number(i.m)||0);
+  const used = Math.min(1440, CATS.reduce((s,c)=>s+tot[c.k],0));
+  const R=62, C=2*Math.PI*R;
+  let acc=0, arcs='';
+  for(const c of CATS){
+    const v = tot[c.k]; if(!v) continue;
+    const len = C*Math.min(v,1440)/1440;
+    arcs += `<circle cx="84" cy="84" r="${R}" fill="none" stroke="${c.c}" stroke-width="20"
+      stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-C*acc/1440).toFixed(2)}"></circle>`;
+    acc += v;
+  }
+  document.getElementById('arcs').innerHTML = arcs;
+  let ticks='';
+  for(let h=0; h<24; h++){
+    const a = (h/24)*2*Math.PI, big = h%6===0;
+    const r1 = big?48:51, r2=53.5;
+    ticks += `<line x1="${84+Math.cos(a)*r1}" y1="${84+Math.sin(a)*r1}" x2="${84+Math.cos(a)*r2}" y2="${84+Math.sin(a)*r2}" stroke="${big?'#5c6679':'#39414f'}" stroke-width="${big?1.6:1}"/>`;
+  }
+  document.getElementById('ticks').innerHTML = ticks;
+  document.getElementById('wUsed').textContent = dur(used).replace('p',' phút');
+  document.getElementById('wFree').textContent = 'trống ' + dur(1440-used);
+  document.getElementById('legend').innerHTML = CATS.map(c=>{
+    const v=tot[c.k];
+    return `<div class="lg${v?'':' off'}"><span class="dot" style="background:${c.c}"></span>
+      <span class="nm">${c.n}</span><span class="vl">${v?dur(v):'—'}</span></div>`;
+  }).join('');
+}
+
+/* ---------- danh sách thẻ ---------- */
+function renderList(){
+  const items = visible();
+  const box = document.getElementById('list');
+  if(!items.length){ box.innerHTML = '<div class="empty">Chưa có thẻ nào cho hôm nay.<br>Chạm “+ Thêm” để bắt đầu.</div>'; return; }
+  let t = startMin();
+  box.innerHTML = items.map(i=>{
+    const c = CAT[i.k]||CATS[0], a=t, b=t+Number(i.m); t=b;
+    return `<article class="card" data-id="${i.id}">
+      <div class="bar" style="background:${c.c}"></div>
+      <div class="body">
+        <div class="slot">${hm(a)}–${hm(b)}</div>
+        <div class="ttl">${esc(i.t)}</div>
+        <div class="meta">
+          <span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${c.n}</span>
+          <span class="mins">${i.m} phút</span>
+          <button class="rep${i.w?' on':''}" data-rep="${i.id}" type="button">${i.w?'🔁 Cả tuần':'📍 Hôm nay'}</button>
+        </div>
+      </div>
+      <div class="grip" data-grip="${i.id}">⠿</div>
+    </article>`;
+  }).join('');
+  document.getElementById('hint').style.display = items.length>1 ? '' : 'none';
+}
+const esc = s=> String(s).replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+/* ---------- tab tuần ---------- */
+function renderWeek(){
+  document.getElementById('pane-week').innerHTML = [1,2,3,4,5,6,0].map(d=>{
+    const it = onDay(d), tot = it.reduce((s,i)=>s+Number(i.m),0);
+    const st = it.map(i=>`<i style="background:${(CAT[i.k]||CATS[0]).c};width:${(i.m/Math.max(tot,1)*100).toFixed(2)}%"></i>`).join('');
+    return `<div class="day${d===todayDow?' now':''}">
+      <div class="top"><span class="nm">${DOW[d]}${d===todayDow?' · hôm nay':''}</span>
+      <span class="tg">${it.length} thẻ · ${dur(tot)}</span></div>
+      <div class="stack">${st}</div></div>`;
+  }).join('');
+}
+
+/* ---------- tab thống kê ---------- */
+function renderStat(){
+  const items = visible(), tot={};
+  CATS.forEach(c=>tot[c.k]=0); items.forEach(i=>tot[i.k]+=Number(i.m));
+  const used = CATS.reduce((s,c)=>s+tot[c.k],0);
+  const rows = CATS.slice().sort((a,b)=>tot[b.k]-tot[a.k]).map(c=>{
+    const v=tot[c.k], p = used? v/used*100 : 0;
+    return `<div class="srow"><div class="t"><span class="dot" style="background:${c.c}"></span>
+      <span>${c.n}</span><span class="v">${v?dur(v):'—'} · ${p.toFixed(0)}%</span></div>
+      <div class="track"><i style="width:${p.toFixed(2)}%;background:${c.c}"></i></div></div>`;
+  }).join('');
+  document.getElementById('pane-stat').innerHTML =
+    `<div class="tot"><div><b>${dur(used)}</b><span>đã xếp lịch</span></div>
+      <div><b>${dur(1440-used)}</b><span>còn trống</span></div>
+      <div><b>${items.length}</b><span>thẻ hôm nay</span></div></div>${rows}`;
+}
+
+function render(){
+  document.getElementById('dateLine').textContent =
+    DOW[todayDow] + ', ' + new Date().toLocaleDateString('vi-VN');
+  document.getElementById('startTime').value = state.start;
+  renderWheel(); renderList(); renderWeek(); renderStat(); save();
+}
+
+/* ---------- tabs ---------- */
+function setTab(t){
+  state.tab=t;
+  document.querySelectorAll('[role=tab]').forEach(b=> b.setAttribute('aria-selected', String(b.dataset.tab===t)));
+  document.querySelectorAll('.pane').forEach(p=> p.classList.toggle('on', p.id==='pane-'+t));
+  if(location.hash.slice(1)!==t) history.replaceState(null,'','#'+t);
+}
+document.querySelectorAll('[role=tab]').forEach(b=> b.addEventListener('click',()=>setTab(b.dataset.tab)));
+addEventListener('hashchange',()=>{const h=location.hash.slice(1); if(['today','week','stat'].includes(h)) setTab(h);});
+
+/* ---------- bảng nhập ---------- */
+let editing = null, form = {k:'cv', m:30, w:false};
+document.getElementById('fCats').innerHTML = CATS.map(c=>
+  `<button type="button" data-k="${c.k}"><span class="dot" style="background:${c.c}"></span>${c.n}</button>`).join('');
+document.getElementById('fQuick').innerHTML = [15,30,45,60,90,120].map(m=>
+  `<button type="button" data-m="${m}">${m}</button>`).join('');
+
+function paintForm(){
+  document.querySelectorAll('#fCats button').forEach(b=>{
+    const on = b.dataset.k===form.k, c=CAT[b.dataset.k].c;
+    b.style.borderColor = on? c : 'var(--bd)';
+    b.style.color = on? c : 'var(--mu)';
+    b.style.background = on? c+'1f' : 'var(--s2)';
+  });
+  document.getElementById('fMins').value = form.m;
+  document.querySelectorAll('#fQuick button').forEach(b=> b.classList.toggle('on', Number(b.dataset.m)===Number(form.m)));
+  document.getElementById('fWeek').classList.toggle('on', form.w);
+  document.getElementById('fDay').classList.toggle('on', !form.w);
+}
+function openSheet(item){
+  editing = item||null;
+  form = item ? {k:item.k, m:item.m, w:!!item.w} : {k:'cv', m:30, w:false};
+  document.getElementById('fName').value = item? item.t : '';
+  document.getElementById('sheetTitle').textContent = item? 'Sửa thẻ' : 'Thêm thẻ mới';
+  document.getElementById('fSave').textContent = item? 'Lưu thay đổi' : 'Thêm vào ngày';
+  document.getElementById('fDel').hidden = !item;
+  paintForm();
+  document.getElementById('scrim').classList.add('on');
+  document.getElementById('sheet').classList.add('on');
+}
+function closeSheet(){
+  document.getElementById('scrim').classList.remove('on');
+  document.getElementById('sheet').classList.remove('on');
+  document.activeElement && document.activeElement.blur();
+}
+document.getElementById('openAdd').addEventListener('click',()=>openSheet(null));
+document.getElementById('scrim').addEventListener('click',closeSheet);
+document.getElementById('fCats').addEventListener('click',e=>{const b=e.target.closest('[data-k]'); if(b){form.k=b.dataset.k;paintForm();}});
+document.getElementById('fQuick').addEventListener('click',e=>{const b=e.target.closest('[data-m]'); if(b){form.m=Number(b.dataset.m);paintForm();}});
+document.getElementById('fMins').addEventListener('input',e=>{form.m=Math.max(1,Math.min(1440,Number(e.target.value)||0));
+  document.querySelectorAll('#fQuick button').forEach(b=> b.classList.toggle('on', Number(b.dataset.m)===form.m));});
+document.getElementById('fWeek').addEventListener('click',()=>{form.w=true;paintForm();});
+document.getElementById('fDay').addEventListener('click',()=>{form.w=false;paintForm();});
+document.getElementById('fDel').addEventListener('click',()=>{
+  if(editing){ state.items = state.items.filter(i=>i!==editing); }
+  closeSheet(); render();
+});
+document.getElementById('fSave').addEventListener('click',()=>{
+  const t = document.getElementById('fName').value.trim() || 'Thẻ không tên';
+  const m = Math.max(1, Math.min(1440, Number(document.getElementById('fMins').value)||form.m));
+  if(editing){ Object.assign(editing,{t, k:form.k, m, w:form.w, d:form.w?undefined:todayDow}); }
+  else { state.items.push({id:uid(), t, k:form.k, m, w:form.w, d:form.w?undefined:todayDow}); }
+  state.seeded=false; closeSheet(); render();
+});
+document.getElementById('startTime').addEventListener('change',e=>{ state.start=e.target.value||'05:00'; render(); });
+
+/* ---------- chạm thẻ: sửa / đổi chế độ lặp ---------- */
+document.getElementById('list').addEventListener('click', e=>{
+  const rep = e.target.closest('[data-rep]');
+  if(rep){ const it=state.items.find(i=>i.id===rep.dataset.rep);
+    if(it){ it.w=!it.w; it.d = it.w? undefined : todayDow; render(); } return; }
+  if(e.target.closest('[data-grip]')) return;
+  const card = e.target.closest('.card');
+  if(card && !dragging){ const it=state.items.find(i=>i.id===card.dataset.id); if(it) openSheet(it); }
+});
+
+/* ---------- kéo thả ---------- */
+let drag=null, dragging=false;
+document.getElementById('list').addEventListener('pointerdown', e=>{
+  const g = e.target.closest('[data-grip]'); if(!g) return;
+  const el = g.closest('.card'), list = document.getElementById('list');
+  const r = el.getBoundingClientRect();
+  const ph = document.createElement('div'); ph.className='ph'; ph.style.height = r.height+'px';
+  el.after(ph);
+  el.classList.add('dragging');
+  Object.assign(el.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',zIndex:'60'});
+  drag = {el, ph, list, dy:e.clientY-r.top};
+  dragging = true;
+  el.setPointerCapture(e.pointerId);
+  try{ navigator.vibrate && navigator.vibrate(8); }catch(_){}
+  e.preventDefault();
+});
+document.getElementById('list').addEventListener('pointermove', e=>{
+  if(!drag) return;
+  drag.el.style.top = (e.clientY - drag.dy)+'px';
+  const cards = [...drag.list.querySelectorAll('.card')].filter(c=>c!==drag.el);
+  let placed=false;
+  for(const c of cards){
+    const r=c.getBoundingClientRect();
+    if(e.clientY < r.top + r.height/2){ drag.list.insertBefore(drag.ph, c); placed=true; break; }
+  }
+  if(!placed) drag.list.appendChild(drag.ph);
+  const vh = innerHeight;
+  if(e.clientY > vh-110) scrollBy(0, 12); else if(e.clientY < 110) scrollBy(0,-12);
+});
+function endDrag(){
+  if(!drag) return;
+  const {el, ph, list} = drag;
+  ph.replaceWith(el);
+  el.classList.remove('dragging');
+  el.removeAttribute('style');
+  drag=null;
+  const order = [...list.querySelectorAll('.card')].map(c=>c.dataset.id);
+  const vis = visible().map(i=>i.id);
+  const q = order.filter(id=>vis.includes(id)).map(id=> state.items.find(i=>i.id===id));
+  let k=0; state.items = state.items.map(i=> vis.includes(i.id) ? q[k++] : i);
+  render();
+  setTimeout(()=>{dragging=false;}, 60);
+}
+for(const ev of ['pointerup','pointercancel']) document.getElementById('list').addEventListener(ev, endDrag);
+
+/* ---------- xuất Markdown khi người xem copy ---------- */
+addEventListener('claude:export', e=>{
+  let t = startMin();
+  e.detail.setRows('#list', visible().map(i=>{
+    const a=t, b=t+Number(i.m); t=b;
+    return {'Khung giờ':hm(a)+'–'+hm(b), 'Thẻ':i.t, 'Phân loại':(CAT[i.k]||{}).n, 'Phút':String(i.m), 'Lặp': i.w?'Cả tuần':'Chỉ hôm nay'};
+  }));
+});
+
+/* ---------- khởi động (giữ state qua mỗi lần publish) ---------- */
+function start(d){
+  if(d && Array.isArray(d.items)) state = {...state, ...d};
+  render();
+  const h=location.hash.slice(1); setTab(['today','week','stat'].includes(h)?h:'today');
+}
+window.claude?.hot?.snapshot(()=>({items:state.items,start:state.start,seeded:state.seeded}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(null);
+</script>
+</body>
+</html>
