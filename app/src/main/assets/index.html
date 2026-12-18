@@ -1167,11 +1167,19 @@ function schedule(items){
 
   /* 1. giờ theo kế hoạch gốc, để biết việc nào đã trễ */
   let t=0; const plan={};
+  /* thẻ cố định giữ chỗ trước, thẻ trôi nổi phải tránh ra */
+  const used=items.filter(i=>i.fx&&!isPlanCard(i))
+    .map(i=>({s:offOf(i.fx),e:offOf(i.fx)+Number(i.m)}));
   for(const i of items){
-    let st,en;
-    if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+Number(i.m); }
-    else { st=t; en=st+Number(i.m); }
-    plan[i.id]={st,en}; t=en+GAP;
+    let st,en, m=Number(i.m)||0;
+    if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; }
+    else {
+      st=t;
+      let g=0;                       /* né cả thẻ cố định lẫn thẻ đã xếp trước đó */
+      while(g++<200){ const hit=used.find(b=>st<b.e&&st+Math.max(m,1)>b.s); if(!hit) break; st=hit.e+GAP; }
+      en=st+m; used.push({s:st,e:en});
+    }
+    plan[i.id]={st,en}; t=Math.max(t,en+GAP);
   }
 
   /* 2. chia nhóm */
@@ -1286,15 +1294,17 @@ function schedule(items){
     }
     if(hit) r.clash={t:hit.i.t,fx:hit.i.fx,lo:Math.round(r.en-hit.at)};
   }
-  /* khoảng trống tính từ MỐC XA NHẤT đã dùng, để thẻ chồng giờ không đẻ ra chỗ trống ảo */
-  let prev=null;
+  /* khoảng cách THẬT tới mốc kết thúc xa nhất phía trên — không cộng sẵn giờ nghỉ */
+  let far=null;
   for(const r of rows){
-    r.gap=prev==null?0:Math.max(0,r.st-prev);
-    prev=prev==null?r.en+GAP:Math.max(prev,r.en+GAP);
+    r.gap=far==null?0:Math.max(0,Math.round(r.st-far));
+    if(far==null||r.en>far) far=r.en;
   }
+  overflowMin=Math.max(0,items.reduce((a,i)=>a+(Number(i.m)||0),0)+GAP*Math.max(0,items.length-1)-1440);
+  overflowCount=rows.filter(r=>r.en>1440).length;
   return rows;
 }
-let lateCount=0;
+let lateCount=0, overflowMin=0, overflowCount=0;
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
@@ -2055,15 +2065,22 @@ function renderList(){
   if(!rows.length){box.innerHTML='<div class="empty">Chưa có thẻ nào cho hôm nay.<br>Chạm “+ Thêm” để bắt đầu.</div>';document.getElementById('hint').style.display='none';return;}
   const note=document.getElementById('lateNote');
   if(note){
-    note.style.display=(lateCount>1&&state.autoP!==false)?'block':'none';
-    note.textContent='⚡ '+lateCount+' việc đã trễ — toàn bộ việc còn lại được sắp lại theo ưu tiên: ★! → 🔒 quá giờ → ★ → !x → xx';
+    const msgs=[];
+    if(overflowMin>0) msgs.push('⛔ Lịch hôm nay cần '+dur(1440+overflowMin)+' (đã tính '+GAP
+      +' phút nghỉ giữa mỗi thẻ) — vượt 24 giờ '+dur(overflowMin)+'. Anh bớt hoặc rút ngắn bớt thẻ nha.');
+    if(overflowCount>0) msgs.push('⚠ '+overflowCount+' việc không còn chỗ trong hôm nay, đã đánh dấu “quá 24h”.');
+    if(lateCount>1&&state.autoP!==false) msgs.push('⚡ '+lateCount
+      +' việc đã trễ — được đưa lên trước theo ưu tiên: ★! → 🔒 quá giờ → ★ → !x → xx');
+    note.style.display=msgs.length?'block':'none';
+    note.innerHTML=msgs.join('<br><br>');
   }
   box.innerHTML=rows.map((r,idx)=>{
     const {i,st,en,late,status,miss,clash}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
     const hot=!fin&&!isRun&&i.fx&&N>=offOf(i.fx)-1&&N<offOf(i.fx)+Math.max(5,Number(i.m));
-    const restRow=idx===0?'' : (r.gap>0
-      ? `<div class="freegap"><span>⌛</span> Còn trống <b>${dur(r.gap)}</b> · có thể xếp thêm việc</div>`
-      : `<div class="rest">· nghỉ ${GAP} phút ·</div>`);
+    const g=Math.round(r.gap||0);
+    const restRow=idx===0?'' : (g<=0 ? ''
+      : g<=GAP ? `<div class="rest">· nghỉ ${g} phút ·</div>`
+      : `<div class="freegap"><span>⌛</span> Còn trống <b>${dur(g)}</b> · có thể xếp thêm việc</div>`);
     let pom='<div class="pom"></div>';
     const segs=segsOf(i);
     if(i.pom&&segs.length>1){
@@ -2081,7 +2098,7 @@ function renderList(){
     return restRow+`<article class="card${isPlanCard(i)?' plan':''}${isRun?' run':''}${hot?' hot':''}${fin?' fin':''}${miss?' over':''}" data-id="${i.id}">
       <div class="bar" style="background:${c.c}"></div>
       <div class="body">
-        <div class="slot">${late&&!fin?'<span class="bu">làm bù</span> ':''}${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${fxTag}</div>
+        <div class="slot">${late&&!fin?'<span class="bu">làm bù</span> ':''}${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${en>1440?'<div class="late">⚠ quá 24h</div>':''}${fxTag}</div>
         <div class="ttl">${tick}${isPlanCard(i)?'<span class="ptag">ĐẶC BIỆT</span>':''}${bang}${esc(i.t)}</div>
         <div class="meta">${quadHtml(i)}<span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
           <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+i.m+' phút'}</span>${(()=>{const L=ckLines(detOf(i,todayDow));if(!L.length)return '';
