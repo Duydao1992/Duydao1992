@@ -866,7 +866,11 @@ const PALETTE=['#ff4d4f','#ff7a45','#ff9500','#f0c419','#9ec437','#35c759','#2bc
 const DOW=['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'];
 const DOWS=['CN','T2','T3','T4','T5','T6','T7'];
 const KEY='nhipngay.v4', LOGKEY='nhipngay.log';
-const todayDow=new Date().getDay();
+var DAYSTART=300;                                   /* phút của giờ "Bắt đầu", cập nhật sau khi nạp dữ liệu */
+const logicalNow=()=>new Date(Date.now()-DAYSTART*60000);   /* ngày của app bắt đầu từ giờ bạn đặt */
+const dayStartMs=()=>{const d=logicalNow();d.setHours(0,0,0,0);return d.getTime()+DAYSTART*60000;};
+const d10=()=>{const d=logicalNow();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+let todayDow=logicalNow().getDay();
 const POM={w:25,b:5,lb:15,every:4};
 const GAP=5;                       /* nghỉ 5 phút giữa các thẻ */
 
@@ -914,7 +918,6 @@ const seed=[
   {id:'s8',t:'Nhật ký cảm xúc',         k:'tl',m:25, q:2, rep:'week'},
   {id:'s9',t:'Đọc sách / vẽ',           k:'st',m:50, q:4, rep:'week'}];
 
-const d10=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 let state={items:seed.map(x=>({...x})),cats:[],start:'05:00',
   voice:{on:true,engine:'edge',edgeVoice:'vi-VN-HoaiMyNeural',devVoice:'',vol:.9,rate:1,bg:true},
   msg:{},lockPwd:'',hist:{},rec:{d:d10(),map:{}},fired:{d:d10(),ids:[]},seeded:false,goals:{},prog:{}};
@@ -926,6 +929,8 @@ try{
 if(!state.hist||Array.isArray(state.hist)) state.hist={};
 if(state.st&&state.st.d&&state.st.map&&!state.hist[state.st.d]) state.hist[state.st.d]=state.st.map;  /* chuyển từ bản cũ */
 delete state.st;
+DAYSTART=(()=>{const[h,m]=String(state.start||'05:00').split(':').map(Number);return (h||0)*60+(m||0);})();
+todayDow=logicalNow().getDay();
 for(const k of ['rec','fired']) if(!state[k]||state[k].d!==d10()) state[k]=(k==='fired')?{d:d10(),ids:[]}:{d:d10(),map:{}};
 
 const pad=n=>String(n).padStart(2,'0');
@@ -976,7 +981,10 @@ const toMin=s=>{const[h,m]=String(s).split(':').map(Number);return h*60+m;};
 const dur=m=>m>=60?(m%60?Math.floor(m/60)+'h'+pad(m%60):Math.floor(m/60)+'h'):m+'p';
 const durVi=m=>m>=60?(m%60?Math.floor(m/60)+' giờ '+(m%60)+' phút':Math.floor(m/60)+' giờ'):m+' phút';
 const startMin=()=>toMin(state.start||'05:00');
-const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60;};
+const nowMin=()=>{const d=new Date();const w=d.getHours()*60+d.getMinutes()+d.getSeconds()/60;
+  return (((w-DAYSTART)%1440)+1440)%1440;};                 /* phút kể từ giờ Bắt đầu */
+const HM=off=>hm(DAYSTART+off);                              /* đổi ra giờ đồng hồ để hiện */
+const offOf=t=>((((toMin(t)-DAYSTART)%1440)+1440)%1440);     /* giờ cố định -> phút kể từ Bắt đầu */
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const histOn=d=>(state.hist[d]||{});
 const stOf=id=>histOn(d10())[id]||null;        /* 'done' | 'cancel' | null */
@@ -1038,12 +1046,12 @@ function schedule(items){
   const N=nowMin();
 
   /* 1. giờ theo kế hoạch gốc, để biết việc nào đã trễ */
-  let t=startMin(); const plan={};
+  let t=0; const plan={};
   for(const i of items){
     const st8=stOf(i.id), rec=state.rec.map[i.id];
     let st,en;
     if(st8&&rec){ st=rec.s; en=rec.e; }
-    else if(i.fx){ st=toMin(i.fx); en=st+Number(i.m); }
+    else if(i.fx){ st=offOf(i.fx); en=st+Number(i.m); }
     else { st=t; en=st+Number(i.m); }
     plan[i.id]={st,en}; t=en+GAP;
   }
@@ -1054,7 +1062,7 @@ function schedule(items){
     const st8=stOf(i.id);
     if(st8){ fin.push(i); continue; }
     if(run&&run.id===i.id){ runs.push(i); continue; }
-    if(i.fx&&N<toMin(i.fx)+Number(i.m)){ anchor.push(i); continue; }   /* giờ cố định chưa qua */
+    if(i.fx&&N<offOf(i.fx)+Number(i.m)){ anchor.push(i); continue; }   /* giờ cố định chưa qua */
     late.push(i);                      /* mọi việc còn lại đều vào hàng chờ, sắp theo ưu tiên */
   }
   const soon=[];
@@ -1065,16 +1073,16 @@ function schedule(items){
   const pos=new Map(items.map((x,k)=>[x.id,k]));
   lateCount=late.filter(i=>plan[i.id].st<N).length;
   late.sort((a,b)=>rk(a)-rk(b)||pos.get(a.id)-pos.get(b.id));
-  anchor.sort((a,b)=>toMin(a.fx)-toMin(b.fx));
+  anchor.sort((a,b)=>offOf(a.fx)-offOf(b.fx));
 
   /* 4. xếp giờ */
-  const rows=[], blocks=anchor.map(i=>({s:toMin(i.fx),e:toMin(i.fx)+Number(i.m)}));
+  const rows=[], blocks=anchor.map(i=>({s:offOf(i.fx),e:offOf(i.fx)+Number(i.m)}));
   for(const i of fin){
     const r=state.rec.map[i.id]||{};
     const st=r.s!=null?r.s:plan[i.id].st, en=r.e!=null?r.e:plan[i.id].en;
     rows.push({i,st,en,late:false,gap:0,status:stOf(i.id),pushed:false,rank:-1});
   }
-  let cur=startMin();
+  let cur=0;
   for(const i of runs){
     const st=run.startMin, en=N+remainSec()/60;
     rows.push({i,st,en,late:false,gap:0,status:null,pushed:false,rank:-1});
@@ -1082,7 +1090,7 @@ function schedule(items){
   }
   cur=Math.max(cur,N);
   for(const i of anchor){
-    const st=toMin(i.fx);
+    const st=offOf(i.fx);
     rows.push({i,st,en:st+Number(i.m),late:cur>st,gap:0,status:null,pushed:false,rank:-1});
   }
   const place=(i,isLate,r)=>{
@@ -1209,7 +1217,8 @@ function dharmaBusy(){            /* các khung giờ Tu hành hôm nay — khô
 }
 function makeDharmaPlan(){
   const D=state.dharma;
-  const from=toMin(D.from||'05:00'), to=toMin(D.to||'21:00');
+  let from=offOf(D.from||'05:00'), to=offOf(D.to||'21:00');
+  if(to<=from) to=1440;
   const n=Math.max(0,Math.min(200,Number(D.n)||0));
   if(!D.lines.length||!n||to<=from){ D.plan={d:d10(),slots:[]}; save(); return; }
   const busy=dharmaBusy(), slots=[];
@@ -1241,10 +1250,10 @@ function dharmaWatch(){
     if(N>s.at+10){ continue; }                 /* quá 10 phút thì bỏ qua lượt đó */
     const txt=(D.lines[s.idx]||'').trim();
     if(!txt) continue;
-    LOG('INFO','☸ Đọc Lời Pháp đoạn #'+(s.idx+1)+' lúc '+hm(s.at));
+    LOG('INFO','☸ Đọc Lời Pháp đoạn #'+(s.idx+1)+' lúc '+HM(s.at));
     speakRaw(txt);
     if(BR&&BR.notify){try{BR.notify('Lời Pháp · đoạn '+(s.idx+1),txt.slice(0,140));}catch(_){}}
-    lastDharma={idx:s.idx,t:hm(s.at)};
+    lastDharma={idx:s.idx,t:HM(s.at)};
     renderDharma();
     break;
   }
@@ -1275,7 +1284,7 @@ function renderDharma(){
     <div class="dsec">
       <h3>Lịch đọc hôm nay · ${doneN}/${slots.length}</h3>
       ${slots.length?`<div class="dslots">${slots.map((s,k)=>
-        `<span class="dslot${s.done?' done':(k===nextI?' next':'')}" title="đoạn ${s.idx+1}">${hm(s.at)}</span>`).join('')}</div>`
+        `<span class="dslot${s.done?' done':(k===nextI?' next':'')}" title="đoạn ${s.idx+1}">${HM(s.at)}</span>`).join('')}</div>`
         :'<div class="vstat" style="text-align:left">Chưa có lượt nào. Bấm “Xếp lại lịch” bên dưới.</div>'}
       <button class="perm" id="dRe" type="button" style="margin-top:11px">🔀 Xếp lại lịch hôm nay</button>
       <button class="perm" id="dNow" type="button">▶ Đọc ngay một đoạn ngẫu nhiên</button>
@@ -1335,7 +1344,7 @@ function renderDharma(){
   $('dNow').addEventListener('click',()=>{
     if(!D.lines.length) return;
     const i=Math.floor(Math.random()*D.lines.length);
-    lastDharma={idx:i,t:hm(nowMin())};
+    lastDharma={idx:i,t:HM(nowMin())};
     LOG('INFO','☸ Đọc ngay Lời Pháp đoạn #'+(i+1));
     speakRaw(D.lines[i]); renderDharma();
   });
@@ -1384,14 +1393,14 @@ function finishItem(id,how){
   if(state.prog) delete state.prog[id];
   state.rec.map[id]={s:r?r.st:nowMin(),e:nowMin()};
   const nx=nextAfter(id);
-  const wasLate=r&&r.i.fx&&nowMin()>toMin(r.i.fx)+Number(i.m);
+  const wasLate=r&&r.i.fx&&nowMin()>offOf(r.i.fx)+Number(i.m);
   run=null; if(tick){clearInterval(tick);tick=null;}
   if(how==='done'){
     LOG('INFO','✓ Hoàn thành "'+i.t+'"'+(nx?' → kế: '+nx.i.t:' (hết ngày)'));
     if(!nx) speak('allDone',{ten:i.t});
     else if(nx.i.fx) speak('doneFixed',{ten:i.t,tiep:nx.i.t,luc:nx.i.fx});
     else speak('done',{ten:i.t,nghi:GAP,tiep:nx.i.t});
-    if(wasLate) setTimeout(()=>speak('late',{ten:i.t,luc:i.fx||hm(r.st)}),600);
+    if(wasLate) setTimeout(()=>speak('late',{ten:i.t,luc:i.fx||HM(r.st)}),600);
   }else{
     LOG('INFO','✗ Huỷ "'+i.t+'"');
     speak('cancel',{ten:i.t});
@@ -1448,6 +1457,7 @@ function togglePause(){
 
 /* ---- đồng hồ: tới giờ thì thông báo + đọc ---- */
 function clockWatch(){
+  DAYSTART=startMin(); todayDow=logicalNow().getDay();
   if(state.rec.d!==d10()){ state.rec={d:d10(),map:{}}; state.fired={d:d10(),ids:[]}; save(); }
   const N=nowMin();
 
@@ -1456,22 +1466,22 @@ function clockWatch(){
     const i=r.i;
     if(!i.fx||r.status) continue;
     if((state.fired.ids||[]).includes(i.id)) continue;
-    const f=toMin(i.fx);
+    const f=offOf(i.fx);
     if(N<f||N>=f+2) continue;
     state.fired.ids.push(i.id);
     if(run&&run.id===i.id){ save(); break; }
     if(run){
       const cu=state.items.find(x=>x.id===run.id);
       state.resume={id:run.id,name:cu?cu.t:''};
-      LOG('INFO','🔒 '+hm(f)+' cắt ngang "'+(cu?cu.t:'')+'" → ưu tiên "'+i.t+'"');
+      LOG('INFO','🔒 '+HM(f)+' cắt ngang "'+(cu?cu.t:'')+'" → ưu tiên "'+i.t+'"');
       stopRun(false);                                  /* tiến độ được lưu lại */
-      speak('interrupt',{ten:i.t,cu:cu?cu.t:'việc đang làm',luc:hm(f)});
+      speak('interrupt',{ten:i.t,cu:cu?cu.t:'việc đang làm',luc:HM(f)});
     }else{
       state.resume=null;
-      LOG('INFO','🔒 Tới giờ cố định "'+i.t+'" ('+hm(f)+')');
-      speak('due',{ten:i.t,luc:hm(f),gio:durVi(Number(i.m))});
+      LOG('INFO','🔒 Tới giờ cố định "'+i.t+'" ('+HM(f)+')');
+      speak('due',{ten:i.t,luc:HM(f),gio:durVi(Number(i.m))});
     }
-    if(BR&&BR.notify){try{BR.notify('🔒 Tới giờ cố định: '+i.t,hm(f)+' · '+i.m+' phút');}catch(_){}}
+    if(BR&&BR.notify){try{BR.notify('🔒 Tới giờ cố định: '+i.t,HM(f)+' · '+i.m+' phút');}catch(_){}}
     save();
     setTimeout(()=>startRun(i.id,true),1200);          /* vào việc cố định ngay */
     renderQuest(); renderList(); pushPlan();
@@ -1486,9 +1496,9 @@ function clockWatch(){
     const win=r.i.fx?Math.max(2,Number(r.i.m)):2;   /* thẻ giờ cố định: nhắc suốt khung giờ của nó */
     if(N>=r.st&&N<r.st+win){
       state.fired.ids.push(r.i.id); save();
-      LOG('INFO','⏰ Tới giờ "'+r.i.t+'" ('+hm(r.st)+')');
-      speak('due',{ten:r.i.t,luc:hm(r.st),gio:durVi(Number(r.i.m))});
-      if(BR&&BR.notify){try{BR.notify('Tới giờ: '+r.i.t,hm(r.st)+'–'+hm(r.en)+' · '+r.i.m+' phút');}catch(_){}}
+      LOG('INFO','⏰ Tới giờ "'+r.i.t+'" ('+HM(r.st)+')');
+      speak('due',{ten:r.i.t,luc:HM(r.st),gio:durVi(Number(r.i.m))});
+      if(BR&&BR.notify){try{BR.notify('Tới giờ: '+r.i.t,HM(r.st)+'–'+HM(r.en)+' · '+r.i.m+' phút');}catch(_){}}
       if(!run){pending=r.i.id;lastNag=Date.now();}
       break;
     }
@@ -1534,19 +1544,19 @@ function pushPlan(){
       }
       ev.push({at:acc,title:i.t,text:fill(M('done'),{ten:i.t,nghi:GAP,tiep:(nextAfter(run.id)||{i:{t:'nghỉ'}}).i.t})});
     }else{
-      const base=new Date(); base.setHours(0,0,0,0);
+      const base=dayStartMs();
       for(const r of schedule(visible())){
         if(r.status) continue;
-        const at=base.getTime()+Math.round(r.st)*60000;
-        if(at>Date.now()) ev.push({at,title:'Tới giờ: '+r.i.t,text:fill(M('due'),{ten:r.i.t,luc:hm(r.st),gio:durVi(Number(r.i.m))})});
+        const at=base+Math.round(r.st)*60000;
+        if(at>Date.now()) ev.push({at,title:'Tới giờ: '+r.i.t,text:fill(M('due'),{ten:r.i.t,luc:HM(r.st),gio:durVi(Number(r.i.m))})});
       }
     }
     const D=state.dharma;                       /* lời pháp cũng chạy nền */
     if(D&&D.on&&D.plan&&D.plan.d===d10()){
-      const base0=new Date(); base0.setHours(0,0,0,0);
+      const base0=dayStartMs();
       for(const sl of (D.plan.slots||[])){
         if(sl.done) continue;
-        const at=base0.getTime()+Math.round(sl.at)*60000;
+        const at=base0+Math.round(sl.at)*60000;
         if(at>Date.now()) ev.push({at,title:'Lời Pháp · đoạn '+(sl.idx+1),text:(D.lines[sl.idx]||'').slice(0,400)});
       }
     }
@@ -1711,7 +1721,7 @@ function renderList(){
   }
   box.innerHTML=rows.map((r,idx)=>{
     const {i,st,en,late,status}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
-    const hot=!fin&&!isRun&&i.fx&&N>=toMin(i.fx)-1&&N<toMin(i.fx)+Math.max(5,Number(i.m));
+    const hot=!fin&&!isRun&&i.fx&&N>=offOf(i.fx)-1&&N<offOf(i.fx)+Math.max(5,Number(i.m));
     const restRow=idx>0?`<div class="rest">· nghỉ ${GAP} phút ·</div>`:'';
     let pom='<div class="pom"></div>';
     const segs=segsOf(i);
@@ -1728,7 +1738,7 @@ function renderList(){
     return restRow+`<article class="card${isRun?' run':''}${hot?' hot':''}${fin?' fin':''}" data-id="${i.id}">
       <div class="bar" style="background:${c.c}"></div>
       <div class="body">
-        <div class="slot">${en-st<1?('✓ '+hm(en)):(hm(st)+'–'+hm(en))}${fxTag}</div>
+        <div class="slot">${en-st<1?('✓ '+HM(en)):(HM(st)+'–'+HM(en))}${fxTag}</div>
         <div class="ttl">${tick}${bang}${esc(i.t)}</div>
         <div class="meta"><span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
           <span class="mins">${i.pn?i.pn+' 🍅 · ':''}${i.m} phút</span>${detOf(i,todayDow)?'<span class="dbadge">📋 chi tiết</span>':''}${quadHtml(i)}</div>
@@ -1741,7 +1751,7 @@ function renderList(){
 }
 let landscape=false;
 function weekDays(off){                   /* thứ 2 -> chủ nhật, off=-1 là tuần trước */
-  const n=new Date(); n.setHours(0,0,0,0);
+  const n=logicalNow(); n.setHours(0,0,0,0);
   const back=(n.getDay()+6)%7;             /* CN=0 -> 6 */
   const mon=new Date(n); mon.setDate(n.getDate()-back+(off||0)*7);
   const out=[];
@@ -1884,7 +1894,9 @@ function renderStat(){
     +`<div class="shead">Thời gian theo phân loại</div>${chtml||'<div class="snote">Chưa có thẻ nào hôm nay.</div>'}`;
 }
 function render(){
-  document.getElementById('dateLine').textContent=DOW[todayDow]+', '+new Date().toLocaleDateString('vi-VN');
+  DAYSTART=startMin(); todayDow=logicalNow().getDay();
+  document.getElementById('dateLine').textContent=DOW[todayDow]+', '+logicalNow().toLocaleDateString('vi-VN')
+    +(DAYSTART?' · ngày '+state.start+'→'+hm(DAYSTART-1):'');
   document.getElementById('startTime').value=state.start;
   renderCounter();renderWheel();renderQuest();renderList();renderHabit();renderWeek();renderStat();renderDharma();save();
 }
@@ -2062,7 +2074,12 @@ document.getElementById('fSave').addEventListener('click',()=>{
   else state.items.push({id:uid(),...o});
   LOG('INFO',(editing?'Sửa':'Thêm')+' thẻ "'+t+'" — '+m+' phút'+(isPom?' ('+form.pn+' pomodoro)':''));
   closeSheet();render();});
-document.getElementById('startTime').addEventListener('change',e=>{state.start=e.target.value||'05:00';render();pushPlan();});
+document.getElementById('startTime').addEventListener('change',e=>{
+  state.start=e.target.value||'05:00';
+  DAYSTART=startMin(); todayDow=logicalNow().getDay();
+  for(const k of ['rec','fired']) if(state[k].d!==d10()) state[k]=(k==='fired')?{d:d10(),ids:[]}:{d:d10(),map:{}};
+  makeDharmaPlan(); render(); pushPlan();
+  LOG('INFO','Đổi giờ Bắt đầu ngày → '+state.start+'; ngày của app chạy từ '+state.start+' hôm nay tới '+hm(DAYSTART-1)+' hôm sau');});
 
 /* ===================== THÊM PHÂN LOẠI ===================== */
 let cForm={n:'',c:PALETTE[8],q:0};
@@ -2594,7 +2611,7 @@ async function savePng(off,auto){
 /* cuối chủ nhật: tự lưu ảnh tuần rồi bước sang tuần mới */
 function autoArchive(){
   state.arch=state.arch||{};
-  const n=new Date();
+  const n=logicalNow();
   const prev=weekDays(-1), pk=prev[0].key;
   const hasPrev=prev.some(d=>Object.keys(histOn(d.key)).length);
   if(hasPrev&&!state.arch[pk]){ state.arch[pk]=1; save(); savePng(-1,true); }
@@ -2606,7 +2623,7 @@ function autoArchive(){
 /* ===================== XUẤT ===================== */
 addEventListener('claude:export',e=>{
   e.detail.setRows('#list',schedule(visible()).map(({i,st,en,status})=>({
-    'Khung giờ':hm(st)+'–'+hm(en),'Thẻ':i.t,'Phân loại':CATof(i.k).n,'Phút':String(i.m),
+    'Khung giờ':HM(st)+'–'+HM(en),'Thẻ':i.t,'Phân loại':CATof(i.k).n,'Phút':String(i.m),
     'Pomodoro':i.pn?String(i.pn):'','Ưu tiên':QU(i.q).sym+' '+QU(i.q).n,
     'Giờ cố định':i.fx||'','Trạng thái':status==='done'?'✓ xong':status==='cancel'?'✗ huỷ':'',
     'Lặp':repLabel(i).replace(/^[^ ]+ /,'')})));});
