@@ -4,18 +4,27 @@ android {
     namespace 'com.nhipngay.app'
     compileSdk 34
 
+    // Khoá ký cố định: nhờ vậy bản mới cài đè lên bản cũ được, không mất dữ liệu.
+    signingConfigs {
+        shared {
+            storeFile file('nhipngay.keystore')
+            storePassword 'nhipngay'
+            keyAlias 'nhipngay'
+            keyPassword 'nhipngay'
+        }
+    }
+
     defaultConfig {
         applicationId "com.nhipngay.app"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 3
+        versionName "3.0"
     }
 
     buildTypes {
-        release {
-            minifyEnabled false
-        }
+        debug   { signingConfig signingConfigs.shared }
+        release { minifyEnabled false; signingConfig signingConfigs.shared }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -33,4 +42,5 @@ configurations.all {
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.core:core:1.13.1'
 }

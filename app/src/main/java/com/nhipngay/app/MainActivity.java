@@ -2,24 +2,30 @@ package com.nhipngay.app;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
+import android.app.AlarmManager;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
-import androidx.core.app.NotificationCompat;
+import androidx.core.content.FileProvider;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.PrintWriter;
@@ -33,9 +39,11 @@ import java.util.Locale;
 public class MainActivity extends AppCompatActivity {
 
     private WebView web;
-    private static final String CH = "nhipngay";
-    private static final long MAX_LOG = 512 * 1024;   // 512 KB thì xoay vòng
+    private static final long MAX_LOG = 512 * 1024;
+    private ValueCallback<Uri[]> filePick;
+    private ActivityResultLauncher<Intent> picker;
 
+    /* ---------------- nhật ký ---------------- */
     private File logFile() {
         File dir = getExternalFilesDir(null);
         if (dir == null) dir = getFilesDir();
@@ -46,9 +54,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             File f = logFile();
             if (f.exists() && f.length() > MAX_LOG) {
-                RandomAccessFile raf = new RandomAccessFile(f, "rw");
-                raf.setLength(0);
-                raf.close();
+                RandomAccessFile raf = new RandomAccessFile(f, "rw"); raf.setLength(0); raf.close();
             }
             FileOutputStream out = new FileOutputStream(f, true);
             out.write((line + "\n").getBytes(Charset.forName("UTF-8")));
@@ -56,60 +62,135 @@ public class MainActivity extends AppCompatActivity {
         } catch (Throwable ignored) { }
     }
 
-    /** Cầu nối cho trang web trong WebView: window.NhipNgay */
+    private File writeTo(String name, String text) throws Exception {
+        File dir = getExternalFilesDir(null);
+        if (dir == null) dir = getFilesDir();
+        File f = new File(dir, name);
+        FileOutputStream out = new FileOutputStream(f);
+        out.write(text.getBytes(Charset.forName("UTF-8")));
+        out.close();
+        return f;
+    }
+
+    /* ---------------- cầu nối JS: window.NhipNgay ---------------- */
     public class Bridge {
         @JavascriptInterface public void append(String line) { writeLog(line); }
-
         @JavascriptInterface public String path() { return logFile().getAbsolutePath(); }
-
         @JavascriptInterface public void clear() {
             try { new FileOutputStream(logFile(), false).close(); } catch (Throwable ignored) { }
         }
-
         @JavascriptInterface public String save(String text) {
             try {
-                File dir = getExternalFilesDir(null);
-                if (dir == null) dir = getFilesDir();
-                String name = "nhatky-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
-                File f = new File(dir, name);
-                FileOutputStream out = new FileOutputStream(f);
-                out.write(text.getBytes(Charset.forName("UTF-8")));
-                out.close();
-                return f.getAbsolutePath();
-            } catch (Throwable t) {
-                return "Lỗi: " + t.getMessage();
-            }
+                String n = "nhatky-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
+                return writeTo(n, text).getAbsolutePath();
+            } catch (Throwable t) { return "Lỗi: " + t.getMessage(); }
+        }
+        @JavascriptInterface public String backup(String text, String name) {
+            try { return writeTo(name, text).getAbsolutePath(); }
+            catch (Throwable t) { return "Lỗi: " + t.getMessage(); }
+        }
+        @JavascriptInterface public void share(final String text, final String name) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try {
+                    File f = writeTo(name, text);
+                    Uri u = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", f);
+                    Intent it = new Intent(Intent.ACTION_SEND);
+                    it.setType("application/json");
+                    it.putExtra(Intent.EXTRA_STREAM, u);
+                    it.putExtra(Intent.EXTRA_SUBJECT, name);
+                    it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(it, "Gửi bản sao lưu"));
+                } catch (Throwable t) { writeLog("[share] loi: " + t); }
+            }});
         }
 
+        @JavascriptInterface public boolean speak(String text, double vol, double rate, String voice) {
+            return Speaker.say(text, (float) vol, (float) rate, voice);
+        }
+        @JavascriptInterface public String voices() { return Speaker.voicesJson(); }
+
         @JavascriptInterface public void notify(String title, String body) {
-            try {
-                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-                Intent it = new Intent(MainActivity.this, MainActivity.class);
-                it.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                int fl = PendingIntent.FLAG_UPDATE_CURRENT;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) fl |= PendingIntent.FLAG_IMMUTABLE;
-                PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, it, fl);
-                NotificationCompat.Builder b = new NotificationCompat.Builder(MainActivity.this, CH)
-                        .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                        .setContentTitle(title)
-                        .setContentText(body)
-                        .setAutoCancel(true)
-                        .setContentIntent(pi)
-                        .setPriority(NotificationCompat.PRIORITY_HIGH);
-                nm.notify((int) (System.currentTimeMillis() % 100000), b.build());
-            } catch (Throwable t) {
-                writeLog("[notify] loi: " + t);
-            }
+            Intent it = new Intent(MainActivity.this, QuestService.class);
+            it.putExtra("events", "[{\"at\":" + System.currentTimeMillis() + ",\"title\":"
+                    + q(title) + ",\"text\":" + q(body) + "}]");
+            it.putExtra("title", title);
+            startSvc(it);
+        }
+
+        @JavascriptInterface public void plan(String eventsJson, String title, boolean bg) {
+            Intent it = new Intent(MainActivity.this, QuestService.class);
+            if (!bg) { stopService(it); return; }
+            it.putExtra("events", eventsJson);
+            it.putExtra("title", title == null ? "" : title);
+            it.putExtra("vol", ttsVol); it.putExtra("rate", ttsRate); it.putExtra("voice", ttsVoice);
+            startSvc(it);
         }
 
         @JavascriptInterface public void keepAwake(final boolean on) {
-            runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                }
-            });
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }});
         }
+
+        @JavascriptInterface public void lock() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { startLockTask(); } catch (Throwable t) { writeLog("[lock] loi: " + t); }
+            }});
+        }
+        @JavascriptInterface public void unlock() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { stopLockTask(); } catch (Throwable t) { writeLog("[unlock] loi: " + t); }
+            }});
+        }
+
+        @JavascriptInterface public void askNotify() {
+            runOnUiThread(new Runnable() { @Override public void run() { askNotifyPermission(); }});
+        }
+        @JavascriptInterface public void askBattery() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try {
+                    PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                            && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                        Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                Uri.parse("package:" + getPackageName()));
+                        startActivity(i);
+                    } else {
+                        startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                    }
+                } catch (Throwable t) { writeLog("[battery] loi: " + t); }
+            }});
+        }
+        @JavascriptInterface public void askAlarm() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                        if (!am.canScheduleExactAlarms())
+                            startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM));
+                        else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + getPackageName())));
+                    } else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Throwable t) { writeLog("[alarm] loi: " + t); }
+            }});
+        }
+    }
+
+    private float ttsVol = 0.9f, ttsRate = 1f;
+    private String ttsVoice = "";
+
+    private static String q(String s) {
+        if (s == null) s = "";
+        return '"' + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ") + '"';
+    }
+
+    private void startSvc(Intent it) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(it);
+            else startService(it);
+        } catch (Throwable t) { writeLog("[service] loi: " + t); }
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -117,19 +198,33 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
 
-        // Mọi lỗi không bắt được của app cũng ghi vào cùng file nhật ký
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
             @Override public void uncaughtException(Thread t, Throwable e) {
                 StringWriter sw = new StringWriter();
                 e.printStackTrace(new PrintWriter(sw));
-                writeLog("[" + new Date() + "] CRASH  " + sw.toString());
+                writeLog("[" + new Date() + "] CRASH  " + sw);
                 if (prev != null) prev.uncaughtException(t, e);
             }
         });
 
-        createChannel();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        }
+
+        Speaker.init(this);
         askNotifyPermission();
+
+        picker = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+            if (filePick == null) return;
+            Uri[] out = null;
+            Intent data = result.getData();
+            if (result.getResultCode() == RESULT_OK && data != null && data.getData() != null)
+                out = new Uri[]{data.getData()};
+            filePick.onReceiveValue(out);
+            filePick = null;
+        });
 
         web = new WebView(this);
         setContentView(web);
@@ -139,9 +234,25 @@ public class MainActivity extends AppCompatActivity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
         s.setTextZoom(100);
-        s.setMediaPlaybackRequiresUserGesture(false);   // để giọng đọc tự phát
+        s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (filePick != null) filePick.onReceiveValue(null);
+                filePick = cb;
+                try {
+                    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    picker.launch(Intent.createChooser(i, "Chọn file sao lưu"));
+                    return true;
+                } catch (ActivityNotFoundException e) {
+                    filePick = null;
+                    return false;
+                }
+            }
+        });
         web.setBackgroundColor(0xFF0D1016);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.addJavascriptInterface(new Bridge(), "NhipNgay");
@@ -155,15 +266,6 @@ public class MainActivity extends AppCompatActivity {
                 else { setEnabled(false); getOnBackPressedDispatcher().onBackPressed(); }
             }
         });
-    }
-
-    private void createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel c = new NotificationChannel(CH, "Nhắc việc", NotificationManager.IMPORTANCE_HIGH);
-            c.setDescription("Thông báo khi tới giờ công việc, thói quen");
-            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) nm.createNotificationChannel(c);
-        }
     }
 
     private void askNotifyPermission() {
