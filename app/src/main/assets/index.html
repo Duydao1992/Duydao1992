@@ -1172,8 +1172,8 @@ function schedule(items){
   const N=nowMin();
 
   /* 1. giờ theo kế hoạch gốc — chạy lại được sau khi tạm gác bớt việc */
-  const MINPART=15;                 /* phần đầu phải đáng làm: ít nhất 15 phút */
-  const MINTAIL=GAP;                /* phần đuôi chỉ cần từ 5 phút trở lên */
+  const MINPART=1;                  /* cắt SÁT KHE: còn bao nhiêu phút trống thì lấp bấy nhiêu */
+  const MINTAIL=1;
   const trim={};
   const mOf=i=>Math.max(1,(Number(i.m)||0)-(trim[i.id]||0));
   const buildPlan=(skip)=>{
@@ -2195,10 +2195,11 @@ function renderList(){
     const {i,st,en,late,status,miss,clash,part,parts,pmin,drop:dropped,trim:cut}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
     const hot=!fin&&!isRun&&i.fx&&N>=offOf(i.fx)-1&&N<offOf(i.fx)+Math.max(5,Number(i.m));
     const g=Math.round(r.gap||0);
+    const u=g-2*GAP;                /* phút THẬT SỰ xếp được: trừ nghỉ trước và nghỉ sau */
     const restRow=idx===0?'' : (g<=0 ? ''
-      : g<=GAP ? `<div class="rest">· nghỉ ${g} phút ·</div>`
+      : u<1 ? `<div class="rest">· nghỉ ${g} phút ·</div>`
       : st<=nowMin()+1 ? `<div class="rest">· trống ${dur(g)} đã trôi qua ·</div>`
-      : `<div class="freegap"><span>⌛</span> Còn trống <b>${dur(g)}</b> · có thể xếp thêm việc</div>`);
+      : `<div class="freegap"><span>⌛</span> Xếp thêm được <b>${dur(u)}</b> vào đây</div>`);
     let pom='<div class="pom"></div>';
     const segs=segsOf(i);
     if(i.pom&&segs.length>1){
@@ -2777,7 +2778,7 @@ document.getElementById('fCancel').addEventListener('click',()=>run&&finishItem(
 
 const listEl=document.getElementById('list');
 listEl.addEventListener('click',e=>{
-  if(dragging)return;
+  if(dragging||Date.now()-vuaKeo<250)return;      /* nuốt cú chạm ngay sau khi thả thẻ */
   const dt=e.target.closest('[data-det]');if(dt){openDet(dt.dataset.det);return;}
   const go=e.target.closest('[data-go]');if(go){startRun(go.dataset.go);return;}
   const rep=e.target.closest('[data-rep]');
@@ -2786,7 +2787,7 @@ listEl.addEventListener('click',e=>{
   const card=e.target.closest('.card');
   if(card){const it=state.items.find(i=>i.id===card.dataset.id);if(it)openSheet(it);}
 });
-let drag=null,dragging=false;
+let drag=null,dragging=false,vuaKeo=0;
 listEl.addEventListener('pointerdown',e=>{
   const g=e.target.closest('[data-grip]');if(!g)return;
   const el=g.closest('.card'),r=el.getBoundingClientRect();
@@ -2816,7 +2817,7 @@ function endDrag(){
   const q=order.filter(id=>vis.includes(id)).map(id=>state.items.find(i=>i.id===id));
   if(q.length!==vis.length||q.some(x=>!x)){              /* lệch -> không ghi đè, giữ nguyên dữ liệu */
     LOG('WARN','Bỏ qua lần đổi thứ tự này (danh sách đang vẽ lại) — dữ liệu giữ nguyên');
-    render();setTimeout(()=>{dragging=false;},60);return;
+    vuaKeo=Date.now(); dragging=false; render(); return;
   }
   let k=0;state.items=state.items.map(i=>vis.includes(i.id)?q[k++]:i);
   if(state.autoP!==false){
@@ -2824,7 +2825,9 @@ function endDrag(){
     LOG('INFO','Đã tắt tự sắp theo ưu tiên để giữ đúng thứ tự anh vừa kéo (bấm nút ⚡ để bật lại)');
     toast('Đã giữ đúng thứ tự anh kéo. Bấm nút ⚡ phía trên để app tự sắp theo ưu tiên trở lại.');
   } else LOG('INFO','Đổi thứ tự thẻ');
-  save();render();pushPlan();setTimeout(()=>{dragging=false;},60);}
+  /* phải tắt cờ TRƯỚC khi vẽ, nếu không renderList thoát sớm và danh sách kẹt ở vị trí vừa thả */
+  vuaKeo=Date.now(); dragging=false;
+  save();render();pushPlan();}
 for(const ev of['pointerup','pointercancel'])listEl.addEventListener(ev,endDrag);
 
 /* ===================== KHOÁ APP ===================== */
