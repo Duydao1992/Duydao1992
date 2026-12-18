@@ -399,6 +399,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .bang{display:inline-block;background:#ff4d4f;color:#fff;font-size:10.5px;font-weight:800;border-radius:5px;padding:0 5px;margin-right:5px;vertical-align:1px}
 .slot{position:absolute;top:9px;right:42px;max-width:128px;font-weight:600;font-size:10px;color:var(--mu);font-variant-numeric:tabular-nums;text-align:right;line-height:1.35}
 .slot .fx{color:#8ab4ff}.slot .late{color:#ff7b7d}.slot .nx{color:#7d8696}
+.slot .bu{color:#e9c44a;font-weight:800}
 .card .meta{display:flex;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap}
 .chip{font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:999px;border:1px solid;white-space:nowrap}
 .mins{font-size:11.5px;color:var(--mu);font-variant-numeric:tabular-nums;font-weight:600}
@@ -1980,7 +1981,7 @@ function renderList(){
     return restRow+`<article class="card${isPlanCard(i)?' plan':''}${isRun?' run':''}${hot?' hot':''}${fin?' fin':''}${over?' over':''}" data-id="${i.id}">
       <div class="bar" style="background:${c.c}"></div>
       <div class="body">
-        <div class="slot">${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${st>=1440?'<div class="nx">⏭ hôm sau</div>':''}${fxTag}</div>
+        <div class="slot">${late&&!fin?'<span class="bu">làm bù</span> ':''}${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${st>=1440?'<div class="nx">⏭ hôm sau</div>':''}${fxTag}</div>
         <div class="ttl">${tick}${isPlanCard(i)?'<span class="ptag">ĐẶC BIỆT</span>':''}${bang}${esc(i.t)}</div>
         <div class="meta">${quadHtml(i)}<span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
           <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+i.m+' phút'}</span>${(()=>{const L=ckLines(detOf(i,todayDow));if(!L.length)return '';
