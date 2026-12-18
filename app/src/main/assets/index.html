@@ -1227,9 +1227,12 @@ function schedule(items){
   const drop=new Set();
   const endOf=(P,id)=>Math.max(P.plan[id]?P.plan[id].en:0,P.part2[id]?P.part2[id].en:0);
   const canDrop=i=>!i.fx&&!isPlanCard(i)&&!stOf(i.id)&&!(run&&run.id===i.id);
+  const needMin=()=>{const L=items.filter(i=>!drop.has(i.id));
+    return L.reduce((a,i)=>a+(Number(i.m)||0),0)+GAP*Math.max(0,L.length-1);};
   let PL=buildPlan(drop);
   for(let guard=0;guard<40;guard++){
-    const over=items.some(i=>!drop.has(i.id)&&PL.plan[i.id]&&endOf(PL,i.id)>1440);
+    const over=items.some(i=>!drop.has(i.id)&&PL.plan[i.id]&&endOf(PL,i.id)>1440)
+            || needMin()>1440;                  /* tổng giờ trong ngày cũng không được vượt 24h */
     if(!over) break;
     const cand=items.filter(i=>!drop.has(i.id)&&canDrop(i)&&PL.plan[i.id]);
     if(!cand.length) break;
@@ -1369,7 +1372,7 @@ function schedule(items){
     r.gap=far==null?0:Math.max(0,Math.round(r.st-far));
     if(far==null||r.en>far) far=r.en;
   }
-  overflowMin=Math.max(0,items.reduce((a,i)=>a+(Number(i.m)||0),0)+GAP*Math.max(0,items.length-1)-1440);
+  overflowMin=Math.max(0,needMin()-1440);
   overflowCount=rows.filter(r=>r.en>1440&&!r.drop).length;
   return rows;
 }
