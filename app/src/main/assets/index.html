@@ -1243,16 +1243,25 @@ function schedule(items){
   for(let guard=0;guard<120;guard++){
     const over=Math.max(Math.round(needMin()-1440),posMin());   /* thiếu bao nhiêu phút */
     if(over<=0) break;
-    const cand=items.filter(i=>!drop.has(i.id)&&canDrop(i)&&PL.plan[i.id]);
+    let cand=items.filter(i=>!drop.has(i.id)&&canDrop(i)&&PL.plan[i.id]);
     if(!cand.length) break;
+    /* tràn do thẻ thò ra khỏi 24h -> phải cắt ĐÚNG thẻ đó, cắt thẻ khác không kéo nó vào được */
+    const tho=cand.filter(i=>endOf(PL,i.id)>1440);
+    if(tho.length) cand=tho;
     cand.sort((a,b)=>((b.q||4)-(a.q||4))||(mOf(b)-mOf(a)));   /* ít quan trọng nhất, dài nhất */
-    const c=cand[0], room=mOf(c)-MINPART;
-    if(over>0&&room>0){                       /* RÚT bớt trước, vẫn giữ tối thiểu 15 phút */
-      trim[c.id]=(trim[c.id]||0)+Math.min(over,room);
+    const c=cand[0], room=mOf(c)-MINPART, cu=trim[c.id], SAVE=PL;
+    if(room>0){                               /* RÚT bớt trước, vẫn giữ tối thiểu 15 phút */
+      trim[c.id]=(cu||0)+Math.min(over,room);
     } else {
       drop.add(c.id);                         /* rút không đủ thì mới tạm gác hẳn */
     }
     PL=buildPlan(drop);
+    /* bước này không bớt được phút nào -> trả lại thẻ và dừng, không gác lan sang thẻ khác */
+    if(Math.max(Math.round(needMin()-1440),posMin())>=over){
+      if(room>0){ if(cu==null) delete trim[c.id]; else trim[c.id]=cu; }
+      else drop.delete(c.id);
+      PL=SAVE; break;
+    }
   }
   trimmedList=Object.keys(trim).filter(id=>!drop.has(id)).map(id=>({t:(items.find(x=>x.id===id)||{}).t||"",p:trim[id]}));
   const plan=PL.plan, part2=PL.part2;
