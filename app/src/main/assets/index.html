@@ -335,7 +335,8 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .qbar i{display:block;height:100%;background:#13875a;border-radius:999px;transition:width .4s linear}
 .qnext{font-size:12px;color:var(--mu);margin-top:11px;line-height:1.45}
 .qrow{display:flex;gap:8px;margin-top:12px}
-.qrow button{flex:1;border-radius:13px;padding:13px 6px;font-size:13.5px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu)}
+.qrow button{flex:1;border-radius:13px;padding:10px 4px 9px;font-size:16px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1}
+.qrow button i{font-style:normal;font-size:10.5px;font-weight:600;opacity:.85}
 .qrow .qmain{background:#1668e3;border-color:#1668e3;color:#fff}
 .quest.wait .qmain{background:#13875a;border-color:#13875a}
 .qrow .qfocus{color:#8ab4ff}
@@ -692,7 +693,8 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .fpanel.on{display:block}
 .fpanel .dh{font-size:10.5px;color:var(--mu);font-weight:700;letter-spacing:.4px;margin-bottom:7px}
 .frow{display:flex;gap:8px;margin-top:14px;width:100%;max-width:360px}
-.frow button{flex:1;border-radius:13px;padding:13px 4px;font-size:13px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu)}
+.frow button{flex:1;border-radius:13px;padding:11px 4px 10px;font-size:15px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.1}
+.frow button i{font-style:normal;font-size:10.5px;font-weight:600;opacity:.85}
 .frow .ok{color:#5fd97f}.frow .no{color:#ff7b7d}.frow .pz{color:#8ab4ff}
 </style>
 <div class="focus" id="focus">
@@ -712,8 +714,8 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
     <button class="fchev" id="fDetBtn" type="button">▾ Chi tiết nhiệm vụ</button>
     <div class="fpanel" id="fDetPanel"></div>
   </div>
-  <div class="frow"><button class="pz" id="fPause" style="font-size:16px">▮▮</button><button id="fStop" style="font-size:16px">■</button></div>
-  <div class="frow"><button class="ok" id="fDone">✓ Hoàn thành</button><button class="no" id="fCancel">✗ Huỷ</button></div>
+  <div class="frow"><button class="pz" id="fPause">▮▮<i>Tạm dừng</i></button><button id="fStop">■<i>Để làm sau</i></button></div>
+  <div class="frow"><button class="ok" id="fDone">✓ Hoàn thành</button><button class="no" id="fCancel">✗ Huỷ hôm nay</button></div>
 </div>
 <button class="pill" id="pill"></button>
 
@@ -765,8 +767,8 @@ const MSGDEF=[
   ['late',      'Trễ giờ, đẩy việc sau ({ten}, {luc})',          'Nhiệm vụ {ten} đã trễ so với {luc}. Em đẩy các nhiệm vụ phía sau lùi lại cho khớp nha anh.'],
   ['pause',     'Tạm dừng ({ten})',                              'Em tạm dừng {ten} nha anh. Anh bấm nút chạy tiếp thì em tính giờ lại.'],
   ['resume',    'Chạy tiếp ({ten}, {con})',                      'Mình làm tiếp {ten} nha anh, còn {con} phút nữa.'],
-  ['stop',      'Dừng giữa chừng ({ten})',                       'Em đã dừng {ten} nha anh. Nhiệm vụ này vẫn chưa xong.'],
-  ['cancel',    'Huỷ nhiệm vụ ({ten})',                          'Em đã đánh dấu huỷ nhiệm vụ {ten} nha anh.'],
+  ['stop',      'Để làm sau ({ten})',                            'Em để {ten} lại làm sau nha anh. Nhiệm vụ này chưa được đánh dấu gì cả.'],
+  ['cancel',    'Huỷ hôm nay ({ten})',                           'Em đã ghi {ten} là chưa hoàn thành trong hôm nay nha anh.'],
   ['urgentFirst','Việc Quan trọng - Khẩn cấp chưa xong ({ten})', '{ten} là việc Quan trọng và Khẩn cấp mà hôm nay chưa xong. Mình làm việc này trước nha anh.'],
   ['waiting',   'Chưa bấm Bắt đầu ({ten})',                      'Anh ơi, {ten} vẫn đang chờ anh bấm Bắt đầu đó nha.'],
   ['workEnd',   'Hết giờ làm trong ngày',                        'Đã hết giờ làm việc hôm nay. Nghỉ ngơi thôi anh ơi.'],
@@ -1152,10 +1154,10 @@ function questHtml(){
       <div class="qsub">còn lại / tổng ${i.m} phút${i.pn?' · '+i.pn+' pomodoro':''}</div>
       <div class="qbar"><i id="qBar" style="width:0%"></i></div>
       <div class="qnext">${nx?('Nhiệm vụ kế: '+esc(nx.i.t)+' (sau '+GAP+' phút nghỉ)'):'Đây là nhiệm vụ cuối của hôm nay.'}</div>
-      <div class="qrow"><button class="qmain" data-q="pause" style="font-size:16px">${run.paused?'▶':'▮▮'}</button>
-        <button data-q="stop" style="font-size:16px">■</button>
-        <button class="qfocus" data-q="focus">Màn hình tập trung</button></div>
-      <div class="qrow3"><button class="ok" data-q="done">✓ Hoàn thành</button><button class="no" data-q="cancel">✗ Huỷ</button></div></div>`;
+      <div class="qrow"><button class="qmain" data-q="pause">${run.paused?'▶':'▮▮'}<i>${run.paused?'Chạy tiếp':'Tạm dừng'}</i></button>
+        <button data-q="stop">■<i>Để làm sau</i></button>
+        <button class="qfocus" data-q="focus">⤢<i>Màn hình tập trung</i></button></div>
+      <div class="qrow3"><button class="ok" data-q="done">✓ Hoàn thành</button><button class="no" data-q="cancel">✗ Huỷ hôm nay</button></div></div>`;
   }
   if(pending){
     const i=state.items.find(x=>x.id===pending); if(!i){pending=null;return '';}
@@ -1210,7 +1212,7 @@ function paintRun(){
     document.getElementById('fSub').textContent='còn lại / tổng '+i.m+' phút';
     const nx=nextAfter(run.id);
     document.getElementById('fNext').textContent=nx?('Nhiệm vụ kế: '+nx.i.t+' (sau '+GAP+' phút nghỉ)'):'Đây là nhiệm vụ cuối của hôm nay.';
-    document.getElementById('fPause').textContent=run.paused?'▶':'▮▮';
+    document.getElementById('fPause').innerHTML=(run.paused?'▶':'▮▮')+'<i>'+(run.paused?'Chạy tiếp':'Tạm dừng')+'</i>';
     const det=detOf(i,todayDow), btn=document.getElementById('fDetBtn');
     btn.classList.toggle('on',!!det);
     if(!det){ document.getElementById('fDetPanel').classList.remove('on'); detOpen=false; }
