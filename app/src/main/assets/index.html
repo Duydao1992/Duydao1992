@@ -354,6 +354,8 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .qrow3{display:flex;gap:7px;margin-top:8px}
 .qrow3 button{flex:1;border-radius:12px;padding:11px 4px;font-size:12.5px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu)}
 .qrow3 .ok{color:#5fd97f}.qrow3 .no{color:#ff7b7d}
+.fxwarn{margin-top:8px;background:rgba(255,123,125,.1);border:1px solid rgba(255,123,125,.45);color:#ff9b9d;
+  border-radius:12px;padding:10px 11px;font-size:11.5px;line-height:1.55;font-weight:600}
 .pribtn{width:100%;border-radius:var(--r);padding:11px;font-size:12.5px;font-weight:700;border:1px solid var(--bd);background:var(--s1);color:var(--mu);margin:0 0 10px;line-height:1.45}
 .pribtn.on{border-color:#6b5a1e;background:rgba(240,196,25,.09);color:var(--gold)}
 .pribtn.off{border-color:#2d5c7a;background:rgba(90,170,255,.09);color:#8ab4ff}
@@ -764,6 +766,7 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
   <div class="toggle"><div><div class="tt">Neo thẻ này vào một giờ</div><div class="ts">Thẻ khác trễ cũng không đẩy được thẻ này</div></div>
     <button class="sw" id="fFxSw" type="button"></button></div>
   <input class="inp" id="fFx" type="time" value="08:00" style="margin-top:8px;display:none">
+  <div class="fxwarn" id="fxWarn" style="display:none"></div>
   <div id="fPomWrap" style="display:none">
     <span class="lb">Chu kỳ Pomodoro</span>
     <div class="toggle"><div><div class="tt">Chia thành chu kỳ Pomodoro</div></div>
@@ -2244,10 +2247,33 @@ function paintDet(){
     b.classList.toggle('sel',wk&&d===form.detDow);
     b.classList.toggle('has',!!((form.det.days||{})[d]||'').trim());
   });
-  form.ck=ckLines(detVal()); paintCk();
+  form.ck=ckLines(detVal()); paintCk(); paintFxWarn();
   document.getElementById('dHint').textContent=wk
     ? 'Đang điền cho '+DOW[form.detDow]+'. Chạm thứ khác để điền tiếp; thứ nào có chấm xanh là đã có nội dung.'
     : 'Nội dung này dùng cho mọi ngày nhiệm vụ chạy.';
+}
+function fxClash(){                 /* thẻ cố định hiện tại có lố giờ, đè lên thẻ cố định nào không */
+  if(!form.fx) return null;
+  const m=Number(document.getElementById('fMins').value)||form.m||0;
+  const mm=(form.k==='cv'&&form.unit==='pom')?pomTotal(form.pn):m;
+  if(!mm) return null;
+  const a=offOf(form.fx), b=a+mm, meId=editing?editing.id:null;
+  let hit=null;
+  for(const i of state.items){
+    if(!i.fx||i.id===meId||isPlanCard(i)) continue;
+    if(form.rep!=='today'&&i.rep==='today') continue;
+    const s2=offOf(i.fx);
+    if(s2>a&&s2<b&&(!hit||s2<offOf(hit.fx))) hit=i;
+  }
+  return hit?{i:hit,end:b,lo:b-offOf(hit.fx)}:null;
+}
+function paintFxWarn(){
+  const el=document.getElementById('fxWarn'); if(!el) return;
+  const c=fxClash();
+  if(!c){ el.style.display='none'; return; }
+  el.style.display='block';
+  el.innerHTML='⚠ Thẻ này chạy tới <b>'+HM(c.end)+'</b>, lố <b>'+c.lo+' phút</b> và đè lên thẻ cố định '
+    +'<b>'+esc(c.i.t)+'</b> lúc <b>'+esc(c.i.fx)+'</b>.<br>Anh rút bớt thời lượng hoặc dời giờ một trong hai thẻ nha.';
 }
 function detVal(){ return form.det.mode==='week'?((form.det.days||{})[form.detDow]||''):(form.det.one||''); }
 function detSet(v){
@@ -2371,7 +2397,9 @@ document.getElementById('fMins').addEventListener('input',e=>{
   document.getElementById('fCalc').textContent=form.unit==='pom'?form.pn+' pomodoro = '+form.m+' phút':'';
   document.querySelectorAll('#fQuick button').forEach(b=>b.classList.toggle('on',Number(b.dataset.m)===(form.unit==='pom'?form.pn:form.m)));});
 document.getElementById('fFxSw').addEventListener('click',()=>{form.fx=form.fx?null:(document.getElementById('fFx').value||'08:00');paintForm();});
-document.getElementById('fFx').addEventListener('change',e=>{form.fx=e.target.value||null;});
+document.getElementById('fFx').addEventListener('change',e=>{form.fx=e.target.value||null;paintFxWarn();});
+document.getElementById('fFx').addEventListener('input',paintFxWarn);
+document.getElementById('fMins').addEventListener('input',paintFxWarn);
 document.getElementById('fPomSw').addEventListener('click',()=>{form.pom=!form.pom;paintForm();});
 document.getElementById('rWeek').addEventListener('click',()=>{form.rep='week';paintForm();});
 document.getElementById('rDay').addEventListener('click',()=>{form.rep='day';paintForm();});
@@ -2409,8 +2437,13 @@ document.getElementById('fSave').addEventListener('click',()=>{
     LOG('INFO','Thêm "'+t+'" vào hàng chờ cho ngày mai');
     return;
   }
+  const cl=fxClash();
   if(editing) Object.keys(o).forEach(k=>o[k]===undefined?delete editing[k]:editing[k]=o[k]);
   else state.items.push({id:uid(),cr:Date.now(),...o});
+  if(cl){
+    toast('⚠ "'+t+'" chạy tới '+HM(cl.end)+', lố '+cl.lo+' phút và đè lên "'+cl.i.t+'" lúc '+cl.i.fx+'. Anh chỉnh lại nha.');
+    LOG('WARN','Chồng giờ: "'+t+'" ('+form.fx+', tới '+HM(cl.end)+') đè lên "'+cl.i.t+'" ('+cl.i.fx+') — lố '+cl.lo+' phút');
+  }
   LOG('INFO',(editing?'Sửa':'Thêm')+' thẻ "'+t+'" — '+m+' phút'+(isPom?' ('+form.pn+' pomodoro)':''));
   closeSheet();render();});
 document.getElementById('startTime').addEventListener('change',e=>{
