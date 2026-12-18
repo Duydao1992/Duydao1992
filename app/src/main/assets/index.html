@@ -358,8 +358,14 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .card.plan{border:1.5px solid #a855f7;background:linear-gradient(135deg,rgba(168,85,247,.13),rgba(240,196,25,.05),var(--s1));animation:planglow 2.8s ease-in-out infinite}
 .card.plan .bar{background:linear-gradient(180deg,#a855f7,#f0c419)!important;width:7px}
 .card.plan .ttl{color:#f3e6ff}
-.ptag{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.6px;color:#0d1016;background:linear-gradient(90deg,#a855f7,#f0c419);border-radius:999px;padding:2px 8px;margin-right:6px;vertical-align:1px}
-.pfree{font-size:11px;color:#d7b3ff;font-weight:600}
+.ptag{display:inline-block;font-size:8px;font-weight:800;letter-spacing:.3px;color:#0d1016;background:linear-gradient(90deg,#a855f7,#f0c419);border-radius:999px;padding:1px 5px;margin-right:5px;vertical-align:2px}
+.pfree{font-size:10.5px;color:#d7b3ff;font-weight:600;white-space:nowrap}
+.pfx{color:#d7b3ff!important;border-color:#a855f744!important;background:rgba(168,85,247,.12)!important}
+.card.plan .ttl{font-size:13.5px;line-height:1.3}
+.card.plan .body{padding-top:9px;padding-bottom:9px}
+.card.plan .meta{margin-top:5px;gap:5px}
+.card.plan .foot{margin-top:7px}
+.card.plan .pom{display:none}
 #list{display:flex;flex-direction:column;gap:0;padding-bottom:6px}
 .card{position:relative;display:flex;align-items:stretch;background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;touch-action:pan-y}
 .card.run{border-color:var(--ok);animation:glow 2.4s ease-in-out infinite}
@@ -1121,14 +1127,14 @@ function schedule(items){
     const st8=stOf(i.id);
     if(st8){ fin.push(i); continue; }
     if(run&&run.id===i.id){ runs.push(i); continue; }
-    if(i.fx&&N<offOf(i.fx)+Number(i.m)){ anchor.push(i); continue; }   /* giờ cố định chưa qua */
+    if(!isPlanCard(i)&&i.fx&&N<offOf(i.fx)+Number(i.m)){ anchor.push(i); continue; }   /* giờ cố định chưa qua */
     late.push(i);                      /* mọi việc còn lại đều vào hàng chờ, sắp theo ưu tiên */
   }
   const soon=[];
 
   /* 3. việc đã trễ: sắp theo mức ưu tiên
         ★! → việc cố định quá giờ chưa xong → ★ → !x → xx            */
-  const rk=i=> i.q===1?0 : (i.fx?1 : (i.q===2?2 : (i.q===3?3:4)));
+  const rk=i=> isPlanCard(i)?9 : (i.q===1?0 : (i.fx?1 : (i.q===2?2 : (i.q===3?3:4))));
   const pos=new Map(items.map((x,k)=>[x.id,k]));
   lateCount=late.filter(i=>plan[i.id].st<N).length;
   late.sort((a,b)=>rk(a)-rk(b)||pos.get(a.id)-pos.get(b.id));
@@ -1155,12 +1161,12 @@ function schedule(items){
   const PLANFLOOR=offOf(PLANAFTER);
   const place=(i,isLate,r)=>{
     let st=cur, m=Number(i.m), g=0;
-    if(isPlanCard(i)&&st<PLANFLOOR) st=PLANFLOOR;      /* không được nằm trước 16:00 */
+    if(isPlanCard(i)){ const fl=Math.max(PLANFLOOR,i.fx?offOf(i.fx):0); if(st<fl) st=fl; }
     while(g++<30){ const hit=blocks.find(b=>st<b.e&&st+m>b.s); if(!hit) break; st=hit.e+GAP; }
     rows.push({i,st,en:st+m,late:false,gap:0,status:null,pushed:isLate,rank:isLate?r:-1});
     cur=st+m+GAP;
   };
-  late.forEach((i,k)=>place(i,true,k+1));
+  late.forEach((i,k)=>place(i,true,isPlanCard(i)?-1:k+1));
   soon.forEach(i=>place(i,false,-1));
 
   rows.sort((a,b)=>a.st-b.st);
@@ -1276,45 +1282,52 @@ let lastDharma=null;
 function dharmaBusy(){            /* các khung giờ Tu hành hôm nay — không đọc chen vào */
   return schedule(visible()).filter(r=>r.i.k==='tu').map(r=>[r.st,r.en]);
 }
+const dOff=at=>((((at-DAYSTART)%1440)+1440)%1440);   /* giờ đồng hồ -> phút kể từ Bắt đầu */
+const dSorted=()=>((state.dharma.plan||{}).slots||[]).slice().sort((a,b)=>dOff(a.at)-dOff(b.at));
 function makeDharmaPlan(){
   const D=state.dharma;
-  let from=offOf(D.from||'05:00'), to=offOf(D.to||'21:00');
-  if(to<=from) to=1440;
+  /* LƯU THEO GIỜ ĐỒNG HỒ THẬT, không phụ thuộc giờ bắt đầu ngày */
+  const from=toMin(D.from||'05:00'); let to=toMin(D.to||'21:00');
+  if(to<=from) to+=1440;                       /* khung giờ vắt qua nửa đêm */
   const n=Math.max(0,Math.min(200,Number(D.n)||0));
-  if(!D.lines.length||!n||to<=from){ D.plan={d:d10(),slots:[]}; save(); return; }
-  const busy=dharmaBusy(), slots=[];
-  const gap=Math.max(5,Math.floor((to-from)/(n+1)*0.6));
-  let g=0, last=-1;
+  if(!D.lines.length||!n){ D.plan={d:d10(),v:2,slots:[]}; save(); return; }
+  const busy=dharmaBusy().map(([a,b])=>[(DAYSTART+a)%1440,(DAYSTART+a)%1440+(b-a)]);
+  const clash=t=>busy.some(([a,b])=>{
+    for(const x of [t,t+1440,t-1440]) if(x>=a-2&&x<=b+2) return true; return false;});
+  const slots=[], gap=Math.max(5,Math.floor((to-from)/(n+1)*0.6));
+  let g=0,last=-1;
   while(slots.length<n && g++<4000){
     const t=from+Math.floor(Math.random()*(to-from));
-    if(busy.some(([a,b])=>t>=a-2&&t<=b+2)) continue;
-    if(slots.some(s=>Math.abs(s.at-t)<gap)) continue;
+    if(clash(t)) continue;
+    if(slots.some(x=>Math.abs(x._r-t)<gap)) continue;
     let idx=Math.floor(Math.random()*D.lines.length);
     if(D.lines.length>1&&idx===last) idx=(idx+1)%D.lines.length;
     last=idx;
-    slots.push({at:t,idx,done:false});
+    slots.push({at:t%1440,idx,done:false,_r:t});
   }
-  slots.sort((a,b)=>a.at-b.at);
-  D.plan={d:d10(),slots};
+  slots.sort((a,b)=>a._r-b._r); slots.forEach(x=>delete x._r);
+  D.plan={d:d10(),v:2,slots};
   save();
-  LOG('INFO','Lời Pháp: đã xếp '+slots.length+'/'+n+' lượt đọc hôm nay'+(slots.length<n?' (còn lại không tìm được khung giờ trống)':''));
+  LOG('INFO','Lời Pháp: đã xếp '+slots.length+'/'+n+' lượt đọc trong khung '+(D.from||'05:00')+'→'+(D.to||'21:00')
+     +(slots.length<n?' (còn lại không tìm được khung giờ trống)':''));
 }
 function dharmaWatch(){
   const D=state.dharma;
   if(!D||!D.on||!D.lines.length) return;
-  if(!D.plan||D.plan.d!==d10()) makeDharmaPlan();
+  if(!D.plan||D.plan.d!==d10()||D.plan.v!==2) makeDharmaPlan();
   const N=nowMin();
-  for(const s of (D.plan.slots||[])){
+  for(const s of dSorted()){
     if(s.done) continue;
-    if(N<s.at) break;
+    const at=dOff(s.at);
+    if(N<at) break;
     s.done=true; save();
-    if(N>s.at+10){ continue; }                 /* quá 10 phút thì bỏ qua lượt đó */
+    if(N>at+10){ continue; }                   /* quá 10 phút thì bỏ qua lượt đó */
     const txt=(D.lines[s.idx]||'').trim();
     if(!txt) continue;
-    LOG('INFO','☸ Đọc Lời Pháp đoạn #'+(s.idx+1)+' lúc '+HM(s.at));
+    LOG('INFO','☸ Đọc Lời Pháp đoạn #'+(s.idx+1)+' lúc '+hm(s.at));
     speakRaw(txt);
     if(BR&&BR.notify){try{BR.notify('Lời Pháp · đoạn '+(s.idx+1),txt.slice(0,140));}catch(_){}}
-    lastDharma={idx:s.idx,t:HM(s.at)};
+    lastDharma={idx:s.idx,t:hm(s.at)};
     renderDharma();
     break;
   }
@@ -1322,7 +1335,8 @@ function dharmaWatch(){
 function renderDharma(){
   const el=document.getElementById('pane-dharma'); if(!el) return;
   const D=state.dharma, N=nowMin();
-  const slots=(D.plan&&D.plan.d===d10())?(D.plan.slots||[]):[];
+  if(D.plan&&D.plan.d===d10()&&D.plan.v!==2&&D.lines.length) makeDharmaPlan();
+  const slots=(D.plan&&D.plan.d===d10())?dSorted():[];
   const doneN=slots.filter(s=>s.done).length;
   const nextI=slots.findIndex(s=>!s.done);
   const now=lastDharma?`<div class="dnow"><div class="k2">ĐOẠN VỪA ĐỌC · ${lastDharma.t}</div>
@@ -1345,7 +1359,7 @@ function renderDharma(){
     <div class="dsec">
       <h3>Lịch đọc hôm nay · ${doneN}/${slots.length}</h3>
       ${slots.length?`<div class="dslots">${slots.map((s,k)=>
-        `<span class="dslot${s.done?' done':(k===nextI?' next':'')}" title="đoạn ${s.idx+1}">${HM(s.at)}</span>`).join('')}</div>`
+        `<span class="dslot${s.done?' done':(k===nextI?' next':'')}" title="đoạn ${s.idx+1}">${hm(s.at)}</span>`).join('')}</div>`
         :'<div class="vstat" style="text-align:left">Chưa có lượt nào. Bấm “Xếp lại lịch” bên dưới.</div>'}
       <button class="perm" id="dRe" type="button" style="margin-top:11px">🔀 Xếp lại lịch hôm nay</button>
       <button class="perm" id="dNow" type="button">▶ Đọc ngay một đoạn ngẫu nhiên</button>
@@ -1885,7 +1899,8 @@ function renderList(){
       pom=`<div class="pom"><div class="pombar">${segs.map(([t,m])=>`<i style="width:${(m/i.m*100).toFixed(2)}%;background:${t==='w'?c.c:'#3a4356'}"></i>`).join('')}</div>
         <div class="pomtx">${nw} pomodoro</div></div>`;
     }
-    const fxTag=i.fx?`<div class="${late?'late':'fx'}">🔒 ${esc(i.fx)}${late?' · trễ':''}</div>`
+    const fxTag=isPlanCard(i)?(i.fx?`<div class="fx pfx">⏳ từ ${esc(i.fx)}</div>`:'')
+      :i.fx?`<div class="${late?'late':'fx'}">🔒 ${esc(i.fx)}${late?' · trễ':''}</div>`
       :(r.pushed?`<div class="late">đã đẩy · ưu tiên ${r.rank}</div>`:'');
     const repCls=i.rep==='week'?'rep on':(i.rep==='except'?'rep ex':'rep');
     const tick=status==='done'?'<span class="tick v">✓</span>':status==='cancel'?'<span class="tick x">✗</span>':'';
@@ -1893,10 +1908,10 @@ function renderList(){
     return restRow+`<article class="card${isPlanCard(i)?' plan':''}${isRun?' run':''}${hot?' hot':''}${fin?' fin':''}" data-id="${i.id}">
       <div class="bar" style="background:${c.c}"></div>
       <div class="body">
-        <div class="slot">${en-st<1?('✓ '+HM(en)):(HM(st)+'–'+HM(en))}${fxTag}</div>
+        <div class="slot">${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${fxTag}</div>
         <div class="ttl">${tick}${isPlanCard(i)?'<span class="ptag">ĐẶC BIỆT</span>':''}${bang}${esc(i.t)}</div>
         <div class="meta">${quadHtml(i)}<span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
-          <span class="mins">${isPlanCard(i)?'<span class="pfree">không giới hạn giờ</span>':(i.pn?i.pn+' 🍅 · ':'')+(isPlanCard(i)?'':i.m+' phút')}</span>${detOf(i,todayDow)?`<button class="dbadge" data-det="${i.id}" type="button">📋 chi tiết</button>`:''}</div>
+          <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+i.m+' phút'}</span>${detOf(i,todayDow)?`<button class="dbadge" data-det="${i.id}" type="button">📋 chi tiết</button>`:''}</div>
         <div class="foot">${pom}${isRun||fin?'':`<button class="go" data-go="${i.id}" type="button">▶</button>`}<button class="${repCls}" data-rep="${i.id}" type="button">${repLabel(i)}</button></div>
       </div>
       <div class="grip" data-grip="${i.id}">⠿</div>
