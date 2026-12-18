@@ -366,6 +366,8 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .pribtn{width:100%;border-radius:var(--r);padding:11px;font-size:12.5px;font-weight:700;border:1px solid var(--bd);background:var(--s1);color:var(--mu);margin:0 0 10px;line-height:1.45}
 .pribtn.on{border-color:#6b5a1e;background:rgba(240,196,25,.09);color:var(--gold)}
 .pribtn.off{border-color:#2d5c7a;background:rgba(90,170,255,.09);color:#8ab4ff}
+.pno{color:#8ab4ff;font-weight:700;font-size:12.5px}
+.chip.cont{color:#8ab4ff;border-color:rgba(138,180,255,.35);background:rgba(138,180,255,.1)}
 .ckhead{font-size:11px;font-weight:800;letter-spacing:.4px;color:var(--mu);margin:0 0 8px}
 .ckr{display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;background:var(--s2);border:1px solid var(--bd);
   border-radius:12px;padding:10px 11px;margin-bottom:7px;color:var(--tx);font-size:13px;line-height:1.5;font-weight:600}
@@ -1166,20 +1168,34 @@ function schedule(items){
   const N=nowMin();
 
   /* 1. giờ theo kế hoạch gốc, để biết việc nào đã trễ */
-  let t=0; const plan={};
+  let t=0; const plan={}, part2={};
   /* thẻ cố định giữ chỗ trước, thẻ trôi nổi phải tránh ra */
   const used=items.filter(i=>i.fx&&!isPlanCard(i))
     .map(i=>({s:offOf(i.fx),e:offOf(i.fx)+Number(i.m)}));
+  const MINPART=15;                 /* không cắt vụn dưới 15 phút */
   for(const i of items){
-    let st,en, m=Number(i.m)||0;
+    let st,en, m=Number(i.m)||0, p1=null;
     if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; }
     else {
       st=t;
-      let g=0;                       /* né cả thẻ cố định lẫn thẻ đã xếp trước đó */
-      while(g++<200){ const hit=used.find(b=>st<b.e&&st+Math.max(m,1)>b.s); if(!hit) break; st=hit.e+GAP; }
+      let g=0;                       /* né thẻ cố định lẫn thẻ đã xếp; khe vừa thì cắt đôi */
+      while(g++<200){
+        const conf=used.filter(b=>st<b.e&&st+Math.max(m,1)>b.s);
+        if(!conf.length) break;
+        const first=conf.reduce((a,b)=>b.s<a.s?b:a);    /* khối chắn SỚM NHẤT */
+        const last=conf.reduce((a,b)=>b.e>a.e?b:a);
+        const room=Math.floor(first.s-st);
+        if(!p1&&room>=MINPART&&m-room>=MINPART){        /* phần 1 lấp đúng khe trước thẻ khoá */
+          p1={s:st,e:st+room}; used.push({s:p1.s,e:p1.e});
+          m-=room; st=first.e+GAP; continue;
+        }
+        st=last.e+GAP;
+      }
       en=st+m; used.push({s:st,e:en});
     }
-    plan[i.id]={st,en}; t=Math.max(t,en+GAP);
+    if(p1){ plan[i.id]={st:p1.s,en:p1.e}; part2[i.id]={st,en}; }
+    else   { plan[i.id]={st,en}; }
+    t=Math.max(t,en+GAP);
   }
 
   /* 2. chia nhóm */
@@ -1272,11 +1288,18 @@ function schedule(items){
       if(r.miss===2) r.miss=0;                      /* không còn khái niệm hết giờ trong ngày */
     }
   }
+  for(const r of rows.slice()){                 /* thẻ bị cắt đôi -> thêm hàng phần 2 */
+    const p2=part2[r.i.id];
+    if(!p2||r.status||r.miss) continue;
+    if(run&&run.id===r.i.id) continue;
+    r.part=1; r.parts=2; r.pmin=Math.round(r.en-r.st);
+    rows.push({...r,st:p2.st,en:p2.en,part:2,parts:2,pmin:Math.round(p2.en-p2.st),clash:null,gap:0});
+  }
   /* luôn hiện theo trục thời gian; thẻ không mốc giờ đã lấy giờ nối tiếp thẻ anh kéo nó xuống dưới,
      nên xếp theo giờ cũng chính là giữ đúng thứ tự anh kéo */
   rows.sort((a,b)=>a.st-b.st || (pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
   for(const r of rows){                 /* đã qua giờ thực tế mà chưa làm -> ✗ và làm mờ */
-    if(r.status) continue;
+    if(r.status||r.part===2) continue;
     if(run&&run.id===r.i.id) continue;
     if(r.en<=N) r.miss=r.miss||1;
   }
@@ -2075,7 +2098,7 @@ function renderList(){
     note.innerHTML=msgs.join('<br><br>');
   }
   box.innerHTML=rows.map((r,idx)=>{
-    const {i,st,en,late,status,miss,clash}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
+    const {i,st,en,late,status,miss,clash,part,parts,pmin}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
     const hot=!fin&&!isRun&&i.fx&&N>=offOf(i.fx)-1&&N<offOf(i.fx)+Math.max(5,Number(i.m));
     const g=Math.round(r.gap||0);
     const restRow=idx===0?'' : (g<=0 ? ''
@@ -2099,13 +2122,13 @@ function renderList(){
       <div class="bar" style="background:${c.c}"></div>
       <div class="body">
         <div class="slot">${late&&!fin?'<span class="bu">làm bù</span> ':''}${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${en>1440?'<div class="late">⚠ quá 24h</div>':''}${fxTag}</div>
-        <div class="ttl">${tick}${isPlanCard(i)?'<span class="ptag">ĐẶC BIỆT</span>':''}${bang}${esc(i.t)}</div>
+        <div class="ttl">${tick}${isPlanCard(i)?'<span class="ptag">ĐẶC BIỆT</span>':''}${bang}${esc(i.t)}${part?` <span class="pno">(${part}/${parts})</span>`:''}</div>
         <div class="meta">${quadHtml(i)}<span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
-          <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+i.m+' phút'}</span>${(()=>{const L=ckLines(detOf(i,todayDow));if(!L.length)return '';
+          <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+(part?pmin+' / '+i.m:i.m)+' phút'}</span>${part===2?'<span class="chip cont">↳ làm tiếp</span>':''}${(()=>{const L=ckLines(detOf(i,todayDow));if(!L.length)return '';
   const d=ckCount(i.id,L.length);
   return `<button class="dbadge${d===L.length?' full':''}" data-det="${i.id}" type="button">📋 ${d}/${L.length}</button>`;})()}</div>
         ${clash?`<div class="clash">⚠ Lố ${clash.lo} phút — đè lên <b>${esc(clash.t)}</b> cố định ${esc(clash.fx)}</div>`:''}
-        <div class="foot">${pom}${isRun||fin?'':`<button class="go" data-go="${i.id}" type="button">▶</button>`}<button class="${repCls}" data-rep="${i.id}" type="button">${repLabel(i)}</button></div>
+        <div class="foot">${part===2?'':pom}${isRun||fin||part===2?'':`<button class="go" data-go="${i.id}" type="button">▶</button>`}<button class="${repCls}" data-rep="${i.id}" type="button">${repLabel(i)}</button></div>
       </div>
       <div class="grip" data-grip="${i.id}">⠿</div>
     </article>`;
