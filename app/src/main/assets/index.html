@@ -1193,13 +1193,16 @@ function schedule(items){
       if(conf.length){
         const first=conf.reduce((a,b)=>b.s<a.s?b:a);
         const room=Math.round(first.s-st);
-        if(room>=MINPART&&m-room>=MINTAIL){  /* cắt: chạy sát giờ thẻ khoá, phần còn lại làm sau */
+        /* đang chạy thì CẮT NGAY tại giờ khoá, dù phần đầu chỉ vài phút — phần còn lại làm bù sau */
+        if(room>=1&&m-room>=1){
           p1={s:st,e:first.s}; used.push({s:p1.s,e:p1.e,id:i.id});
           m-=room; st=first.e+GAP;
-          let g2=0;
-          while(g2++<200){ const c2=used.filter(b=>b.id!==i.id&&st<b.e&&st+m>b.s); if(!c2.length) break;
-            st=c2.reduce((a,b)=>b.e>a.e?b:a).e+GAP; }
+        } else {
+          st=conf.reduce((a,b)=>b.e>a.e?b:a).e+GAP;
         }
+        let g2=0;
+        while(g2++<200){ const c2=used.filter(b=>b.id!==i.id&&st<b.e&&st+m>b.s); if(!c2.length) break;
+          st=c2.reduce((a,b)=>b.e>a.e?b:a).e+GAP; }
       }
       en=st+m; used.push({s:st,e:en,id:i.id});
     }
@@ -1240,7 +1243,7 @@ function schedule(items){
   const canDrop=i=>!isPlanCard(i)&&!stOf(i.id)&&!(run&&run.id===i.id);
   let PL=buildPlan(drop);
   const posMin=()=>{let mx=0;
-    for(const i of items){ if(drop.has(i.id)||!PL.plan[i.id]) continue;
+    for(const i of items){ if(drop.has(i.id)||isPlanCard(i)||!PL.plan[i.id]) continue;
       const e=endOf(PL,i.id); if(e>mx) mx=e; }
     return Math.max(0,Math.round(mx-1440));};
   for(let guard=0;guard<120;guard++){
@@ -1410,7 +1413,7 @@ function schedule(items){
     if(far==null||r.en>far) far=r.en;
   }
   overflowMin=posMin();         /* chỉ báo vượt 24h khi lịch thật sự không xếp vừa */
-  overflowCount=rows.filter(r=>r.en>1440&&!r.drop).length;
+  overflowCount=rows.filter(r=>r.en>1440&&!r.drop&&!isPlanCard(r.i)).length;
   return rows;
 }
 let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
