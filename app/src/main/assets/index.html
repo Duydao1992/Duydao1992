@@ -1194,6 +1194,7 @@ function schedule(items){
     else if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; }
     else {
       st=t;
+      const from0=t;                 /* nhớ chỗ đang rảnh, để việc ngắn phía sau còn lấp vào */
       let g=0;                       /* né thẻ cố định lẫn thẻ đã xếp; khe vừa thì cắt đôi */
       while(g++<200){
         const conf=used.filter(b=>st<b.e&&st+Math.max(m,1)>b.s);
@@ -1208,10 +1209,13 @@ function schedule(items){
         st=last.e+GAP;
       }
       en=st+m; used.push({s:st,e:en});
+      /* xếp liền mạch thì dời con trỏ; bị nhảy xa thì GIỮ NGUYÊN để việc ngắn phía sau lấp khe */
+      if(p1||st<=from0+0.5) t=en+GAP;
+      plan[i.id]=p1?{st:p1.s,en:p1.e}:{st,en};
+      if(p1) part2[i.id]={st,en};
+      continue;
     }
-    if(p1){ plan[i.id]={st:p1.s,en:p1.e}; part2[i.id]={st,en}; }
-    else   { plan[i.id]={st,en}; }
-    t=Math.max(t,en+GAP);
+    plan[i.id]={st,en}; t=Math.max(t,en+GAP);
   }
 
   /* 2. chia nhóm */
