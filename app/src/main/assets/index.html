@@ -1240,8 +1240,18 @@ function schedule(items){
   late.forEach((i,k)=>place(i,true,isPlanCard(i)?-1:k+1));
   soon.forEach(i=>place(i,false,-1));
 
-  /* ✋ giữ đúng thứ tự anh kéo -> xếp theo THỨ TỰ THẺ; ⚡ tự sắp -> xếp theo giờ */
-  if(state.autoP===false) rows.sort((a,b)=>(pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
+  /* ✋ GIỮ ĐÚNG THỨ TỰ ANH KÉO:
+     cả ngày chạy trên MỘT trục thời gian tính từ trên xuống —
+     thẻ cố định đứng đúng mốc giờ, thẻ không cố định nối tiếp ngay sau thẻ phía trên. */
+  if(state.autoP===false){
+    for(const r of rows){
+      if(run&&run.id===r.i.id) continue;            /* thẻ đang chạy giữ giờ thật */
+      const q=plan[r.i.id]; if(q){ r.st=q.st; r.en=q.en; }
+      r.late=false; r.pushed=false; r.rank=-1;
+      if(r.miss===2) r.miss=0;                      /* không còn khái niệm hết giờ trong ngày */
+    }
+    rows.sort((a,b)=>(pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
+  }
   else rows.sort((a,b)=>a.st-b.st || (pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
   let prev=null;
   for(const r of rows){ r.gap=prev==null?0:Math.max(0,r.st-prev); prev=r.en+GAP; }
