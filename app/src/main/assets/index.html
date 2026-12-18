@@ -1743,7 +1743,7 @@ function pushPlan(){
       const base0=dayStartMs();
       for(const sl of (D.plan.slots||[])){
         if(sl.done) continue;
-        const at=base0+Math.round(sl.at)*60000;
+        const at=base0+dOff(sl.at)*60000;
         if(at>Date.now()) ev.push({at,title:'Lời Pháp · đoạn '+(sl.idx+1),text:(D.lines[sl.idx]||'').slice(0,400)});
       }
     }
@@ -2422,6 +2422,11 @@ document.getElementById('addPlan').addEventListener('click',()=>{
   state.items.push({id:uid(),t:PLANNAME,k:'kh',m:0,q:2,rep:'week',plan:true});
   LOG('INFO','Đã thêm thẻ đặc biệt "'+PLANNAME+'" — luôn nằm sau '+PLANAFTER);
   render();});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){ try{ pushPlan(); }catch(e){} }
+  else { try{ clockWatch(); pushPlan(); }catch(e){} }
+});
+window.addEventListener('pagehide',()=>{ try{ pushPlan(); }catch(e){} });
 document.getElementById('autoPBtn').addEventListener('click',()=>{
   state.autoP=(state.autoP===false); save(); render();
   toast(state.autoP?'App sẽ tự sắp lại theo mức ưu tiên.':'Giữ đúng thứ tự anh kéo. Thẻ giờ cố định vẫn neo đúng giờ.');});

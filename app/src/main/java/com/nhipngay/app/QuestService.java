@@ -1,5 +1,6 @@
 package com.nhipngay.app;
 
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -26,6 +27,9 @@ public class QuestService extends Service {
     public static final String CH_RUN = "nhipngay_run";
     public static final String CH_ALERT = "nhipngay";
     private static final int ID_FG = 1001;
+    private static final String ACT_FIRE = "com.nhipngay.app.FIRE";
+    private static final int RQ_BASE = 7000;
+    private static final int MAX_ALARM = 48;
 
     static class Ev { long at; String title; String text; boolean fired; }
 
@@ -39,12 +43,9 @@ public class QuestService extends Service {
     private final Runnable loop = new Runnable() {
         @Override public void run() {
             long now = System.currentTimeMillis();
-            for (Ev e : events) {
-                if (!e.fired && now >= e.at) {
-                    e.fired = true;
-                    Speaker.say(e.text, vol, rate, voice);
-                    alert(e.title == null ? "Nhịp Ngày" : e.title, e.text);
-                }
+            for (int i = 0; i < events.size(); i++) {      /* lưới dự phòng khi máy đang thức */
+                Ev e = events.get(i);
+                if (!e.fired && now >= e.at) fireOne(i);
             }
             updateOngoing();
             if (h != null) h.postDelayed(this, 1000);
@@ -66,6 +67,10 @@ public class QuestService extends Service {
     }
 
     @Override public int onStartCommand(Intent it, int flags, int startId) {
+        if (it != null && ACT_FIRE.equals(it.getAction())) {
+            fireOne(it.getIntExtra("idx", -1));
+            return START_STICKY;
+        }
         if (it != null && it.hasExtra("events")) {
             questTitle = it.getStringExtra("title");
             vol = it.getFloatExtra("vol", 0.9f);
@@ -73,6 +78,7 @@ public class QuestService extends Service {
             voice = it.getStringExtra("voice");
             if (voice == null) voice = "";
             parse(it.getStringExtra("events"));
+            scheduleAlarms();                 /* báo thức cấp hệ thống: kêu cả khi tắt màn hình */
             updateOngoing();
         }
         return START_STICKY;
@@ -91,6 +97,54 @@ public class QuestService extends Service {
                 if (e.at > System.currentTimeMillis() - 60000) events.add(e);
             }
         } catch (Throwable ignored) { }
+    }
+
+    /** Đặt báo thức chính xác cho từng mốc — không phụ thuộc vòng lặp, chạy được trong Doze. */
+    private void scheduleAlarms() {
+        AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        for (int i = 0; i < MAX_ALARM; i++) {
+            PendingIntent old = alarmPi(i, false);
+            if (old != null) { try { am.cancel(old); old.cancel(); } catch (Throwable ignored) { } }
+        }
+        long now = System.currentTimeMillis();
+        int n = Math.min(events.size(), MAX_ALARM);
+        for (int i = 0; i < n; i++) {
+            Ev e = events.get(i);
+            if (e.fired || e.at <= now) continue;
+            PendingIntent pi = alarmPi(i, true);
+            if (pi == null) continue;
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, e.at, pi);
+                else
+                    am.setExact(AlarmManager.RTC_WAKEUP, e.at, pi);
+            } catch (SecurityException se) {                 /* chưa cho quyền báo thức chính xác */
+                try { am.set(AlarmManager.RTC_WAKEUP, e.at, pi); } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { }
+        }
+    }
+
+    private PendingIntent alarmPi(int idx, boolean create) {
+        Intent it = new Intent(this, QuestService.class).setAction(ACT_FIRE).putExtra("idx", idx);
+        it.setData(android.net.Uri.parse("nhipngay://ev/" + idx));
+        int fl = create ? PendingIntent.FLAG_UPDATE_CURRENT : PendingIntent.FLAG_NO_CREATE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) fl |= PendingIntent.FLAG_IMMUTABLE;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                return PendingIntent.getForegroundService(this, RQ_BASE + idx, it, fl);
+            return PendingIntent.getService(this, RQ_BASE + idx, it, fl);
+        } catch (Throwable t) { return null; }
+    }
+
+    private void fireOne(int idx) {
+        if (idx < 0 || idx >= events.size()) return;
+        Ev e = events.get(idx);
+        if (e.fired) return;
+        e.fired = true;
+        Speaker.say(e.text, vol, rate, voice);
+        alert(e.title == null ? "Nhịp Ngày" : e.title, e.text);
+        updateOngoing();
     }
 
     private void channels() {
