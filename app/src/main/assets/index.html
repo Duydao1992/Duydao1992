@@ -986,7 +986,7 @@ const MSGDEF=[
   ['restEnd',   'Hết 5 phút nghỉ giữa hai thẻ ({tiep})',         'Hết giờ nghỉ rồi nha anh. Nhiệm vụ kế là {tiep}, mình vào việc thôi.'],
   ['late',      'Trễ giờ, đẩy việc sau ({ten}, {luc})',          'Nhiệm vụ {ten} đã trễ so với {luc}. Em đẩy các nhiệm vụ phía sau lùi lại cho khớp nha anh.'],
   ['interrupt', 'Giờ cố định cắt ngang ({ten}, {cu}, {luc})',     'Đã tới giờ cố định {ten} lúc {luc}. Em tạm gác {cu} lại, mình làm {ten} trước nha anh.'],
-  ['resumePrev','Quay lại việc dang dở ({cu}, {ten}, {con})',     'Xong {cu} rồi. Mình quay lại làm tiếp {ten}, còn khoảng {con} phút nữa nha anh.'],
+  ['resumePrev','Quay lại việc dang dở ({cu}, {ten}, {con})',     'Xong {cu} rồi. Mình làm bù phần còn thiếu của {ten}, còn {con} phút nữa nha anh.'],
   ['planStart', 'Mở bảng lên lịch ngày mai ({thu}, {so})',        'Tới giờ lên lịch cho ngày mai rồi anh ơi. Mình xem lại {so} việc của {thu} nha.'],
   ['planDone',  'Đã áp dụng lịch ngày mai ({thu}, {tiep})',       'Em đã lưu lịch cho {thu}. Sang ngày mai các thay đổi sẽ tự có hiệu lực. Nhiệm vụ tiếp theo là {tiep}.'],
   ['pause',     'Tạm dừng ({ten})',                              'Em tạm dừng {ten} nha anh. Anh bấm nút chạy tiếp thì em tính giờ lại.'],
@@ -1560,10 +1560,15 @@ function warnOverrun(i){                  /* chạy trễ -> báo ngay sẽ lố
     if(at>N&&at<en&&(!hit||at<hit.at)) hit={x,at};
   }
   if(!hit) return;
-  const lo=Math.round(en-hit.at), vua=Math.max(1,Math.floor(hit.at-N));
-  toast('⚠ Chạy đủ '+i.m+' phút sẽ lố '+lo+' phút sang "'+hit.x.t+'" lúc '+hit.x.fx
-       +'. Muốn vừa khít thì rút còn '+vua+' phút.');
-  LOG('WARN','Chạy trễ "'+i.t+'": lố '+lo+' phút sang "'+hit.x.t+'" ('+hit.x.fx+'), vừa khít là '+vua+' phút');
+  const lo=Math.round(en-hit.at), lam=Math.max(1,Math.floor(hit.at-N));
+  const base='⏱ Tới '+hit.x.fx+' em sẽ tạm gác việc này để làm "'+hit.x.t+'" trước. Anh làm được '+lam+' phút';
+  if(i.q===1){            /* ★! quan trọng - khẩn cấp: không rút, làm bù phần thiếu */
+    toast(base+', còn thiếu '+lo+' phút em sẽ nhắc làm bù ngay sau đó.');
+    LOG('INFO','Chạy trễ "'+i.t+'" (★! không rút): bị "'+hit.x.t+'" ('+hit.x.fx+') cắt ngang sau '+lam+' phút, thiếu '+lo+' phút làm bù sau');
+  }else{
+    toast(base+'. Việc này không phải Quan trọng–Khẩn cấp nên anh có thể rút còn '+lam+' phút cho vừa, hoặc để em nhắc làm bù '+lo+' phút sau.');
+    LOG('INFO','Chạy trễ "'+i.t+'": có thể rút còn '+lam+' phút, hoặc làm bù '+lo+' phút sau');
+  }
 }
 function startRun(id,silent){
   const i=state.items.find(x=>x.id===id); if(!i) return;
@@ -1600,12 +1605,15 @@ function finishItem(id,how){
   (state.hist[d10()]=state.hist[d10()]||{})[id]=how;
   if(state.prog) delete state.prog[id];
   state.rec.map[id]={s:r?r.st:nowMin(),e:nowMin()};
-  const nx=nextAfter(id);
+  const resumeI=state.resume?state.items.find(x=>x.id===state.resume.id):null;
+  const nx=nextAfter(id)||((resumeI&&!stOf(resumeI.id))?{i:resumeI,st:nowMin()}:null);
+  const conLai=visible().filter(x=>x.id!==id&&!stOf(x.id)&&!isPlanCard(x)).length;
   const wasLate=r&&r.i.fx&&nowMin()>offOf(r.i.fx)+Number(i.m);
   run=null; if(tick){clearInterval(tick);tick=null;}
   if(how==='done'){
     LOG('INFO','✓ Hoàn thành "'+i.t+'"'+(nx?' → kế: '+nx.i.t:' (hết ngày)'));
-    if(!nx) speak('allDone',{ten:i.t});
+    if(!nx&&conLai===0) speak('allDone',{ten:i.t});
+    else if(!nx) speak('done',{ten:i.t,nghi:GAP,tiep:'việc còn lại'});
     else if(nx.i.fx) speak('doneFixed',{ten:i.t,tiep:nx.i.t,luc:nx.i.fx});
     else speak('done',{ten:i.t,nghi:GAP,tiep:nx.i.t});
     if(wasLate) setTimeout(()=>speak('late',{ten:i.t,luc:i.fx||HM(r.st)}),600);
@@ -1692,7 +1700,11 @@ function clockWatch(){
     }
     if(BR&&BR.notify){try{BR.notify('🔒 Tới giờ cố định: '+i.t,HM(f)+' · '+i.m+' phút');}catch(_){}}
     save();
-    setTimeout(()=>startRun(i.id,true),1200);          /* vào việc cố định ngay */
+    setTimeout(()=>{                                   /* vào việc cố định ngay */
+      if(stOf(i.id)) return;                           /* đã ✓/✗ trong lúc chờ thì thôi */
+      if(run&&run.id!==i.id) return;                   /* đã có việc khác đang chạy thì thôi */
+      startRun(i.id,true);
+    },1200);
     renderQuest(); renderList(); pushPlan();
     return;
   }
