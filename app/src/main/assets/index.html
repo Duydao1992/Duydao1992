@@ -1677,7 +1677,7 @@ function clockWatch(){
     if(r.status||(state.fired.ids||[]).includes(r.i.id)) continue;
     if(run&&run.id===r.i.id) continue;
     if(snooze[r.i.id]&&Date.now()<snooze[r.i.id]) continue;
-    const win=r.i.fx?Math.max(2,Number(r.i.m)):2;   /* thẻ giờ cố định: nhắc suốt khung giờ của nó */
+    const win=Math.max(2,Number(r.i.m));           /* nhắc suốt khung giờ của thẻ, kể cả thẻ không cố định */
     if(N>=r.st&&N<r.st+win){
       state.fired.ids.push(r.i.id); save();
       LOG('INFO','⏰ Tới giờ "'+r.i.t+'" ('+HM(r.st)+')');
