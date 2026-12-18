@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
+import android.util.Base64;
 import android.provider.Settings;
 import android.view.View;
 import android.view.WindowManager;
@@ -28,6 +29,7 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.FileProvider;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.io.RandomAccessFile;
 import java.io.StringWriter;
@@ -42,6 +44,8 @@ public class MainActivity extends AppCompatActivity {
     private static final long MAX_LOG = 512 * 1024;
     private ValueCallback<Uri[]> filePick;
     private ActivityResultLauncher<Intent> picker;
+    private ActivityResultLauncher<Intent> creator;
+    private byte[] pendingBytes;
 
     /* ---------------- nhật ký ---------------- */
     private File logFile() {
@@ -85,6 +89,40 @@ public class MainActivity extends AppCompatActivity {
                 return writeTo(n, text).getAbsolutePath();
             } catch (Throwable t) { return "Lỗi: " + t.getMessage(); }
         }
+        /** Lưu có cho chọn chỗ lưu (Storage Access Framework). */
+        @JavascriptInterface public void saveAs(String text, String name, String mime) {
+            pendingBytes = text.getBytes(Charset.forName("UTF-8"));
+            launchCreate(name, mime == null ? "text/plain" : mime);
+        }
+        /** Lưu ảnh PNG, có cho chọn chỗ lưu. */
+        @JavascriptInterface public void savePng(String b64, String name) {
+            try { pendingBytes = Base64.decode(b64, Base64.DEFAULT); }
+            catch (Throwable t) { writeLog("[png] decode loi: " + t); return; }
+            launchCreate(name, "image/png");
+        }
+        /** Lưu ảnh PNG tự động cuối tuần, không hỏi, vào thư mục của app. */
+        @JavascriptInterface public String savePngAuto(String b64, String name) {
+            try {
+                File dir = getExternalFilesDir(null);
+                if (dir == null) dir = getFilesDir();
+                File sub = new File(dir, "theo-doi-tuan");
+                if (!sub.exists()) sub.mkdirs();
+                File f = new File(sub, name);
+                FileOutputStream out = new FileOutputStream(f);
+                out.write(Base64.decode(b64, Base64.DEFAULT));
+                out.close();
+                return f.getAbsolutePath();
+            } catch (Throwable t) { return "Lỗi: " + t.getMessage(); }
+        }
+        /** Xoay ngang để đọc đủ tên nhiệm vụ trong bảng theo dõi. */
+        @JavascriptInterface public void rotate(final boolean landscape) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                setRequestedOrientation(landscape
+                        ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            }});
+        }
+
         @JavascriptInterface public String backup(String text, String name) {
             try { return writeTo(name, text).getAbsolutePath(); }
             catch (Throwable t) { return "Lỗi: " + t.getMessage(); }
@@ -178,6 +216,18 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void launchCreate(final String name, final String mime) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            try {
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType(mime);
+                i.putExtra(Intent.EXTRA_TITLE, name);
+                creator.launch(i);
+            } catch (Throwable t) { writeLog("[saveAs] loi: " + t); }
+        }});
+    }
+
     private float ttsVol = 0.9f, ttsRate = 1f;
     private String ttsVoice = "";
 
@@ -224,6 +274,16 @@ public class MainActivity extends AppCompatActivity {
                 out = new Uri[]{data.getData()};
             filePick.onReceiveValue(out);
             filePick = null;
+        });
+
+        creator = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), res -> {
+            byte[] data = pendingBytes; pendingBytes = null;
+            if (res.getResultCode() != RESULT_OK || res.getData() == null || data == null) return;
+            try {
+                OutputStream os = getContentResolver().openOutputStream(res.getData().getData());
+                os.write(data); os.flush(); os.close();
+                writeLog("[" + new Date() + "] INFO   Da luu file theo noi nguoi dung chon");
+            } catch (Throwable t) { writeLog("[saveAs] ghi loi: " + t); }
         });
 
         web = new WebView(this);
