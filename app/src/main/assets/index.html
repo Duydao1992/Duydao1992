@@ -354,6 +354,8 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .qrow3{display:flex;gap:7px;margin-top:8px}
 .qrow3 button{flex:1;border-radius:12px;padding:11px 4px;font-size:12.5px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu)}
 .qrow3 .ok{color:#5fd97f}.qrow3 .no{color:#ff7b7d}
+.clash{margin-top:8px;background:rgba(255,123,125,.1);border:1px solid rgba(255,123,125,.45);color:#ff9b9d;
+  border-radius:10px;padding:7px 9px;font-size:11px;line-height:1.45;font-weight:600}
 .fxwarn{margin-top:8px;background:rgba(255,123,125,.1);border:1px solid rgba(255,123,125,.45);color:#ff9b9d;
   border-radius:12px;padding:10px 11px;font-size:11.5px;line-height:1.55;font-weight:600}
 .pribtn{width:100%;border-radius:var(--r);padding:11px;font-size:12.5px;font-weight:700;border:1px solid var(--bd);background:var(--s1);color:var(--mu);margin:0 0 10px;line-height:1.45}
@@ -1257,6 +1259,17 @@ function schedule(items){
     if(run&&run.id===r.i.id) continue;
     if(r.en<=N) r.miss=r.miss||1;
   }
+  /* chồng giờ: thẻ nào chạy lố sang mốc giờ của thẻ cố định phía sau */
+  const fxRows=rows.filter(r=>r.i.fx&&!isPlanCard(r.i));
+  for(const r of rows){
+    r.clash=null; if(r.status) continue;
+    let hit=null;
+    for(const f of fxRows){
+      if(f.i.id===r.i.id) continue;
+      if(f.st>r.st&&f.st<r.en&&(!hit||f.st<hit.st)) hit=f;
+    }
+    if(hit) r.clash={t:hit.i.t,fx:hit.i.fx,lo:r.en-hit.st};
+  }
   let prev=null;
   for(const r of rows){ r.gap=prev==null?0:Math.max(0,r.st-prev); prev=r.en+GAP; }
   return rows;
@@ -1997,7 +2010,7 @@ function renderList(){
     note.textContent='⚡ '+lateCount+' việc đã trễ — toàn bộ việc còn lại được sắp lại theo ưu tiên: ★! → 🔒 quá giờ → ★ → !x → xx';
   }
   box.innerHTML=rows.map((r,idx)=>{
-    const {i,st,en,late,status,miss}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
+    const {i,st,en,late,status,miss,clash}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
     const hot=!fin&&!isRun&&i.fx&&N>=offOf(i.fx)-1&&N<offOf(i.fx)+Math.max(5,Number(i.m));
     const restRow=idx>0?`<div class="rest">· nghỉ ${GAP} phút ·</div>`:'';
     let pom='<div class="pom"></div>';
@@ -2023,6 +2036,7 @@ function renderList(){
           <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+i.m+' phút'}</span>${(()=>{const L=ckLines(detOf(i,todayDow));if(!L.length)return '';
   const d=ckCount(i.id,L.length);
   return `<button class="dbadge${d===L.length?' full':''}" data-det="${i.id}" type="button">📋 ${d}/${L.length}</button>`;})()}</div>
+        ${clash?`<div class="clash">⚠ Lố ${clash.lo} phút — đè lên <b>${esc(clash.t)}</b> cố định ${esc(clash.fx)}</div>`:''}
         <div class="foot">${pom}${isRun||fin?'':`<button class="go" data-go="${i.id}" type="button">▶</button>`}<button class="${repCls}" data-rep="${i.id}" type="button">${repLabel(i)}</button></div>
       </div>
       <div class="grip" data-grip="${i.id}">⠿</div>
@@ -2267,20 +2281,30 @@ function paintDet(){
     ? 'Đang điền cho '+DOW[form.detDow]+'. Chạm thứ khác để điền tiếp; thứ nào có chấm xanh là đã có nội dung.'
     : 'Nội dung này dùng cho mọi ngày nhiệm vụ chạy.';
 }
-function fxClash(){                 /* thẻ cố định hiện tại có lố giờ, đè lên thẻ cố định nào không */
-  if(!form.fx) return null;
-  const m=Number(document.getElementById('fMins').value)||form.m||0;
-  const mm=(form.k==='cv'&&form.unit==='pom')?pomTotal(form.pn):m;
+function fxClash(){     /* thẻ đang sửa có lố giờ, đè lên thẻ cố định phía sau không */
+  const meId=editing?editing.id:null;
+  const mRaw=Number(document.getElementById('fMins').value)||form.m||0;
+  const mm=(form.k==='cv'&&form.unit==='pom')?pomTotal(form.pn):mRaw;
   if(!mm) return null;
-  const a=offOf(form.fx), b=a+mm, meId=editing?editing.id:null;
-  let hit=null;
-  for(const i of state.items){
-    if(!i.fx||i.id===meId||isPlanCard(i)) continue;
-    if(form.rep!=='today'&&i.rep==='today') continue;
-    const s2=offOf(i.fx);
-    if(s2>a&&s2<b&&(!hit||s2<offOf(hit.fx))) hit=i;
+  /* dựng lại trục thời gian của ngày với giá trị đang sửa */
+  const list=visible().map(i=>i.id===meId?{...i,m:mm,fx:form.fx||undefined}:i);
+  if(!meId) list.push({id:'__new__',t:'(thẻ mới)',m:mm,fx:form.fx||undefined,k:form.k});
+  const me=meId||'__new__';
+  let t=0, mine=null; const fixed=[];
+  for(const i of list){
+    let st,en;
+    if(i.fx){ st=offOf(i.fx); en=st+Number(i.m); } else { st=t; en=st+Number(i.m); }
+    t=en+GAP;
+    if(i.id===me) mine={st,en};
+    if(i.fx) fixed.push({i,st});
   }
-  return hit?{i:hit,end:b,lo:b-offOf(hit.fx)}:null;
+  if(!mine) return null;
+  let hit=null;
+  for(const f of fixed){
+    if(f.i.id===me) continue;
+    if(f.st>mine.st&&f.st<mine.en&&(!hit||f.st<hit.st)) hit=f;
+  }
+  return hit?{i:hit.i,end:mine.en,lo:mine.en-hit.st}:null;
 }
 function paintFxWarn(){
   const el=document.getElementById('fxWarn'); if(!el) return;
@@ -2288,7 +2312,7 @@ function paintFxWarn(){
   if(!c){ el.style.display='none'; return; }
   el.style.display='block';
   el.innerHTML='⚠ Thẻ này chạy tới <b>'+HM(c.end)+'</b>, lố <b>'+c.lo+' phút</b> và đè lên thẻ cố định '
-    +'<b>'+esc(c.i.t)+'</b> lúc <b>'+esc(c.i.fx)+'</b>.<br>Anh rút bớt thời lượng hoặc dời giờ một trong hai thẻ nha.';
+    +'<b>'+esc(c.i.t)+'</b> lúc <b>'+esc(c.i.fx)+'</b>.<br>Anh rút bớt thời lượng, dời giờ, hoặc kéo thẻ này xuống sau thẻ đó nha.';
 }
 function detVal(){ return form.det.mode==='week'?((form.det.days||{})[form.detDow]||''):(form.det.one||''); }
 function detSet(v){
@@ -2462,11 +2486,18 @@ document.getElementById('fSave').addEventListener('click',()=>{
   LOG('INFO',(editing?'Sửa':'Thêm')+' thẻ "'+t+'" — '+m+' phút'+(isPom?' ('+form.pn+' pomodoro)':''));
   closeSheet();render();});
 document.getElementById('startTime').addEventListener('change',e=>{
+  const oldDow=todayDow;
   state.start=e.target.value||'05:00';
   DAYSTART=startMin(); todayDow=logicalNow().getDay();
   for(const k of ['rec','fired']) if(state[k].d!==d10()) state[k]=(k==='fired')?{d:d10(),ids:[]}:{d:d10(),map:{}};
   makeDharmaPlan(); render(); pushPlan();
-  LOG('INFO','Đổi giờ Bắt đầu ngày → '+state.start+'; ngày của app chạy từ '+state.start+' hôm nay tới '+hm(DAYSTART-1)+' hôm sau');});
+  LOG('INFO','Đổi giờ Bắt đầu ngày → '+state.start+'; ngày của app chạy từ '+state.start+' hôm nay tới '+hm(DAYSTART-1)+' hôm sau');
+  if(oldDow!==todayDow){
+    const n=state.items.filter(i=>i.rep==='day'&&i.d===oldDow).length;
+    toast('Đổi giờ bắt đầu làm ngày của app chuyển từ '+DOW[oldDow]+' sang '+DOW[todayDow]+'.'
+      +(n?' '+n+' thẻ “📍 Hôm nay” của '+DOW[oldDow]+' sẽ không hiện nữa.':''));
+    LOG('WARN','Ngày của app chuyển '+DOW[oldDow]+' → '+DOW[todayDow]+(n?'; '+n+' thẻ “chỉ hôm nay” của '+DOW[oldDow]+' bị ẩn':''));
+  }});
 
 /* ===================== THÊM PHÂN LOẠI ===================== */
 let cForm={n:'',c:PALETTE[8],q:0};
