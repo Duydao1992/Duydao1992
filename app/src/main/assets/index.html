@@ -381,6 +381,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .grip{flex:0 0 auto;width:36px;display:flex;align-items:center;justify-content:center;color:#5c6679;font-size:17px;touch-action:none;cursor:grab;border-left:1px solid var(--bd)}
 .card.dragging{box-shadow:0 14px 34px rgba(0,0,0,.6);border-color:#4a556b;transform:scale(1.02);opacity:.97}
 .ph{border:1.5px dashed #3a4356;border-radius:var(--r);background:rgba(255,255,255,.02);margin:5px 0}
+.hidedone{width:100%;background:none;border:0;color:var(--mu);font-size:11px;font-weight:600;padding:2px 0 9px;text-align:right}
 .lateNote{background:rgba(240,196,25,.1);border:1px solid rgba(240,196,25,.4);color:#e9c44a;border-radius:12px;padding:9px 11px;font-size:11px;line-height:1.5;margin-bottom:10px;font-weight:600}
 .rest{font-size:10px;color:#5c6679;text-align:center;padding:5px 0;letter-spacing:.3px}
 .hint{font-size:11px;color:var(--mu);text-align:center;padding:9px 4px 2px;line-height:1.5}
@@ -392,6 +393,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
   <div id="questWrap"></div>
   <button class="addbtn" id="openAdd">+ Thêm công việc / thói quen</button>
   <div id="lateNote" class="lateNote" style="display:none"></div>
+  <button class="hidedone" id="hideDone" type="button"></button>
   <div id="list"></div>
   <div class="hint" id="hint">Giữ <b>⠿</b> để kéo đổi vị trí · Chạm thẻ để sửa · Bấm <b>▶</b> để chạy</div>
 </div>
@@ -674,6 +676,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 2. Chạy 3 km
 3. Giãn cơ, uống nước"></textarea>
   <div class="vstat" id="dHint" style="text-align:left">Để trống nếu nhiệm vụ không cần ghi chi tiết.</div>
+  <button class="perm" id="fUndo" type="button" style="display:none;margin-top:14px">↺ Bỏ đánh dấu hôm nay (làm lại)</button>
   <div class="acts"><button class="del" id="fDel" type="button" hidden>Xoá</button><button class="save" id="fSave" type="button">Thêm vào ngày</button></div>
 </div>
 
@@ -1020,7 +1023,7 @@ let lateCount=0;
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-let curAudio=null;
+let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
 async function gecToken(){
   const ticks=Math.floor((Date.now()/1000+11644473600)/300)*300*10000000;
@@ -1037,7 +1040,7 @@ function edgeSpeak(text){
   return new Promise(async(resolve,reject)=>{
     let ws,done=false;
     const fail=e=>{if(done)return;done=true;try{ws&&ws.close();}catch(_){}reject(e);};
-    const timer=setTimeout(()=>fail(new Error('Timeout')),9000);
+    const timer=setTimeout(()=>fail(new Error('Timeout')),5000);
     try{
       const gec=await gecToken();
       ws=new WebSocket('wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken='
@@ -1092,9 +1095,18 @@ async function speak(key,vars){
   const txt=fill(state.msg[key]!=null?state.msg[key]:DEFMSG[key]||'',vars||{});
   if(!txt.trim()){ LOG('WARN','Câu ['+key+'] rỗng, không đọc'); return; }
   LOG('INFO','Đọc ['+key+'] '+txt.slice(0,70));
-  if(state.voice.engine==='edge'){
-    try{ await edgeSpeak(txt); setVStat('Giọng Edge đang đọc ('+state.voice.edgeVoice+')'); return; }
-    catch(e){ const m=(e&&e.message)||e; setVStat('Edge lỗi ('+m+') → giọng máy'); LOG('WARN','Edge lỗi ('+m+') → chuyển giọng máy'); }
+  if(state.voice.engine==='edge'&&!edgeOff){
+    try{ await edgeSpeak(txt); edgeFails=0; setVStat('Giọng Edge đang đọc ('+state.voice.edgeVoice+')'); return; }
+    catch(e){
+      const m=(e&&e.message)||e; edgeFails++;
+      if(edgeFails>=2){
+        edgeOff=true;
+        setVStat('Edge hỏng 2 lần liên tiếp → tạm dùng giọng máy cho tới khi bạn bấm Nghe thử.');
+        LOG('WARN','Edge lỗi 2 lần ('+m+') → tắt tạm Edge, dùng giọng máy để khỏi trễ 5 giây mỗi câu');
+      }else{
+        setVStat('Edge lỗi ('+m+') → giọng máy'); LOG('WARN','Edge lỗi ('+m+') → chuyển giọng máy');
+      }
+    }
   }
   if(nativeSpeak(txt)){ setVStat('Đang đọc bằng giọng máy (TTS Android).'); return; }
   if(webSpeak(txt)){ setVStat('Đang đọc bằng giọng web.'); return; }
@@ -1203,7 +1215,11 @@ function clockWatch(){
     const i=state.items.find(x=>x.id===pending);
     if(i){ speak(isUrgent(i.q)?'urgentFirst':'waiting',{ten:i.t}); LOG('INFO','Nhắc lại: chưa bấm Bắt đầu "'+i.t+'"'); }
   }
-  renderQuest(); renderList(); pushPlan();
+  const busy=document.getElementById('sheet').classList.contains('on')
+          || document.getElementById('sheet2').classList.contains('on')
+          || document.getElementById('sheet3').classList.contains('on');
+  if(!busy){ renderQuest(); renderList(); }
+  pushPlan();
 }
 
 /* ---- gửi lịch cho service chạy nền ---- */
@@ -1303,7 +1319,11 @@ function paintRun(){
     document.getElementById('fName2').textContent=i.t;
     document.getElementById('fSt').textContent=brk?'ĐANG NGHỈ':'ĐANG LÀM NHIỆM VỤ';
     document.getElementById('focus').classList.toggle('brk',brk);
-    document.getElementById('fPh').textContent=(brk?'Nghỉ':'Làm')+' · đoạn '+(run.idx+1)+'/'+run.segs.length;
+    const nw=run.segs.filter(x=>x[0]==='w').length;
+    const wdone=run.segs.slice(0,run.idx+1).filter(x=>x[0]==='w').length;
+    document.getElementById('fPh').textContent = nw>1
+      ? (brk?('Nghỉ sau pomodoro '+wdone+'/'+nw):('Pomodoro '+wdone+'/'+nw))
+      : (brk?'Đang nghỉ':'Đang làm');
     document.getElementById('fSub').textContent='còn lại / tổng '+i.m+' phút';
     const nx=nextAfter(run.id);
     document.getElementById('fNext').textContent=nx?('Nhiệm vụ kế: '+nx.i.t+' (sau '+GAP+' phút nghỉ)'):'Đây là nhiệm vụ cuối của hôm nay.';
@@ -1364,8 +1384,14 @@ function repLabel(i){
   const ex=(i.ex||[]);
   return ex.length?'🔁 Trừ '+ex.slice().sort().map(d=>DOWS[d]).join(', '):'🔁 Cả tuần (trừ)';
 }
+let hideDone=false;
 function renderList(){
-  const rows=schedule(visible()),box=document.getElementById('list'),N=nowMin();
+  const all=schedule(visible()),box=document.getElementById('list'),N=nowMin();
+  const nDone=all.filter(r=>r.status).length;
+  const hb=document.getElementById('hideDone');
+  if(hb){ hb.style.display=nDone?'block':'none';
+    hb.textContent=(hideDone?'👁 Hiện lại ':'🙈 Ẩn ')+nDone+' việc đã xong'; }
+  const rows=hideDone?all.filter(r=>!r.status):all;
   if(!rows.length){box.innerHTML='<div class="empty">Chưa có thẻ nào cho hôm nay.<br>Chạm “+ Thêm” để bắt đầu.</div>';document.getElementById('hint').style.display='none';return;}
   const note=document.getElementById('lateNote');
   if(note){
@@ -1621,6 +1647,9 @@ function openSheet(item){
   document.getElementById('sheetTitle').textContent=item?'Sửa thẻ':'Thêm thẻ mới';
   document.getElementById('fSave').textContent=item?'Lưu thay đổi':'Thêm vào ngày';
   document.getElementById('fDel').hidden=!item;
+  const u=document.getElementById('fUndo');
+  u.style.display=(item&&stOf(item.id))?'block':'none';
+  if(item&&stOf(item.id)) u.textContent='↺ Bỏ đánh dấu "'+(stOf(item.id)==='done'?'hoàn thành':'huỷ')+'" hôm nay';
   paintForm();
   document.getElementById('scrim').classList.add('on');
   const sh=document.getElementById('sheet');sh.classList.add('on');sh.scrollTop=0;
@@ -1630,6 +1659,7 @@ function closeSheet(){
   document.getElementById('sheet').classList.remove('on');
   if(document.activeElement) document.activeElement.blur();
 }
+document.getElementById('hideDone').addEventListener('click',()=>{hideDone=!hideDone;renderList();});
 document.getElementById('openAdd').addEventListener('click',()=>openSheet(null));
 document.getElementById('scrim').addEventListener('click',closeSheet);
 document.getElementById('fCats').addEventListener('click',e=>{
@@ -1662,6 +1692,14 @@ document.getElementById('fDows').addEventListener('click',e=>{
   const b=e.target.closest('[data-d]');if(!b)return;
   const d=Number(b.dataset.d);form.ex=form.ex||[];
   form.ex=form.ex.includes(d)?form.ex.filter(x=>x!==d):form.ex.concat(d);paintForm();});
+document.getElementById('fUndo').addEventListener('click',()=>{
+  if(!editing) return;
+  if(state.hist[d10()]) delete state.hist[d10()][editing.id];
+  if(state.rec.map) delete state.rec.map[editing.id];
+  state.fired.ids=(state.fired.ids||[]).filter(x=>x!==editing.id);
+  LOG('INFO','Bỏ đánh dấu "'+editing.t+'" — làm lại hôm nay');
+  closeSheet(); render();
+});
 document.getElementById('fDel').addEventListener('click',()=>{
   if(editing){if(run&&run.id===editing.id)stopRun(false);state.items=state.items.filter(i=>i!==editing);}
   closeSheet();render();});
@@ -1887,7 +1925,7 @@ function fillDevVoices(){
 if('speechSynthesis' in window) speechSynthesis.onvoiceschanged=fillDevVoices;
 document.getElementById('vOn').addEventListener('click',()=>{state.voice.on=!state.voice.on;paintVoice();save();LOG('INFO','Giọng đọc: '+(state.voice.on?'BẬT':'TẮT'));});
 document.getElementById('bgOn').addEventListener('click',()=>{state.voice.bg=!state.voice.bg;paintVoice();save();pushPlan();LOG('INFO','Chạy nền: '+(state.voice.bg?'BẬT':'TẮT'));});
-document.getElementById('vEdge').addEventListener('click',()=>{state.voice.engine='edge';paintVoice();save();});
+document.getElementById('vEdge').addEventListener('click',()=>{state.voice.engine='edge';edgeFails=0;edgeOff=false;paintVoice();save();});
 document.getElementById('vDev').addEventListener('click',()=>{state.voice.engine='device';paintVoice();save();});
 document.getElementById('vEdgeVoice').addEventListener('change',e=>{state.voice.edgeVoice=e.target.value;save();});
 document.getElementById('vDevVoice').addEventListener('change',e=>{state.voice.devVoice=e.target.value;save();});
@@ -1899,7 +1937,9 @@ document.getElementById('vVol').addEventListener('input',e=>{
 document.getElementById('vRate').addEventListener('input',e=>{
   state.voice.rate=Number(e.target.value)/100;
   document.getElementById('vRateN').textContent=state.voice.rate.toFixed(1)+'×';save();});
-document.getElementById('vTest').addEventListener('click',()=>{setVStat('Đang thử…');speak('start',{ten:'Thiền buổi sáng',gio:'45 phút'});});
+document.getElementById('vTest').addEventListener('click',()=>{
+  edgeFails=0; edgeOff=false; setVStat('Đang thử…');
+  speak('start',{ten:'Thiền buổi sáng',gio:'45 phút'});});
 
 function perm(fn,name){
   const el=document.getElementById('permStat');
