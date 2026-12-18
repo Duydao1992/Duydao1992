@@ -369,7 +369,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .card .meta{display:flex;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap}
 .chip{font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:999px;border:1px solid;white-space:nowrap}
 .mins{font-size:11.5px;color:var(--mu);font-variant-numeric:tabular-nums;font-weight:600}
-.quad{margin-left:auto;font-size:10px;font-weight:600;border:1px solid;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.quad{font-size:10px;font-weight:600;border:1px solid;border-radius:999px;padding:2px 8px;white-space:nowrap}
 .quad b{font-weight:800;letter-spacing:.5px}
 .foot{display:flex;align-items:center;gap:7px;margin-top:8px}
 .pom{flex:1;min-width:0}
@@ -692,7 +692,9 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 .dows button.off{background:rgba(255,77,79,.14);border-color:rgba(255,77,79,.5);color:#ff7b7d;text-decoration:line-through}
 .dows button.sel{background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.6);color:#8ab4ff}
 .dows button.has::after{content:'•';margin-left:3px;color:var(--ok)}
-.dbadge{font-size:10.5px;color:#8ab4ff;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.4);border-radius:999px;padding:2px 7px;font-weight:600}
+.dbadge{font-size:10.5px;color:#8ab4ff;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.4);border-radius:999px;padding:3px 9px;font-weight:600}
+.detbody{white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.75;background:#11151d;border:1px solid var(--bd);border-radius:14px;padding:14px;max-height:62vh;overflow:auto}
+.detmeta{font-size:11px;color:var(--mu);margin-bottom:10px}
 .acts{display:flex;gap:8px;margin-top:18px}
 .acts .save{flex:1;background:var(--tx);color:#0d1016;border:0;border-radius:13px;padding:14px;font-size:14.5px;font-weight:700}
 .acts .del{background:rgba(255,77,79,.12);color:#ff7b7d;border:1px solid rgba(255,77,79,.35);border-radius:13px;padding:0 16px;font-size:13px;font-weight:600}
@@ -769,6 +771,15 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
   <div class="vstat" id="cWarn" style="text-align:left;color:#e9c44a">Bắt buộc chọn 1 trong 4 ô ưu tiên.</div>
   <div id="cMineWrap" style="display:none"><span class="lb">Phân loại bạn đã thêm</span><div class="mycats" id="cMine"></div></div>
   <div class="acts"><button class="save" id="cSave" type="button">Thêm phân loại</button></div>
+</div>
+
+<div class="scrim lv2" id="scrimD"></div>
+<div class="sheet lv2" id="sheetD" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h2 id="detTitle">Chi tiết nhiệm vụ</h2>
+  <div class="detmeta" id="detMeta"></div>
+  <div class="detbody" id="detBody"></div>
+  <div class="acts"><button class="save" id="detClose" type="button">Đóng</button></div>
 </div>
 
 <div class="scrim lv3" id="scrim3"></div>
@@ -1740,8 +1751,8 @@ function renderList(){
       <div class="body">
         <div class="slot">${en-st<1?('✓ '+HM(en)):(HM(st)+'–'+HM(en))}${fxTag}</div>
         <div class="ttl">${tick}${bang}${esc(i.t)}</div>
-        <div class="meta"><span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
-          <span class="mins">${i.pn?i.pn+' 🍅 · ':''}${i.m} phút</span>${detOf(i,todayDow)?'<span class="dbadge">📋 chi tiết</span>':''}${quadHtml(i)}</div>
+        <div class="meta">${quadHtml(i)}<span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
+          <span class="mins">${i.pn?i.pn+' 🍅 · ':''}${i.m} phút</span>${detOf(i,todayDow)?`<button class="dbadge" data-det="${i.id}" type="button">📋 chi tiết</button>`:''}</div>
         <div class="foot">${pom}${isRun||fin?'':`<button class="go" data-go="${i.id}" type="button">▶</button>`}<button class="${repCls}" data-rep="${i.id}" type="button">${repLabel(i)}</button></div>
       </div>
       <div class="grip" data-grip="${i.id}">⠿</div>
@@ -2015,6 +2026,24 @@ function closeSheet(){
   document.getElementById('sheet').classList.remove('on');
   if(document.activeElement) document.activeElement.blur();
 }
+function openDet(id){
+  const i=state.items.find(x=>x.id===id); if(!i) return;
+  const txt=detOf(i,todayDow);
+  document.getElementById('detTitle').textContent=i.t;
+  document.getElementById('detMeta').textContent=
+    (i.det&&i.det.mode==='week'?'Nội dung riêng của '+DOW[todayDow]:'Nội dung dùng chung mọi ngày')
+    +' · '+CATof(i.k).n+' · '+i.m+' phút';
+  document.getElementById('detBody').textContent=txt||'(chưa có nội dung)';
+  document.getElementById('scrimD').classList.add('on');
+  document.getElementById('sheetD').classList.add('on');
+  LOG('INFO','Xem chi tiết "'+i.t+'"');
+}
+function closeDet(){
+  document.getElementById('scrimD').classList.remove('on');
+  document.getElementById('sheetD').classList.remove('on');
+}
+document.getElementById('detClose').addEventListener('click',closeDet);
+document.getElementById('scrimD').addEventListener('click',closeDet);
 document.getElementById('hideDone').addEventListener('click',()=>{hideDone=!hideDone;renderList();});
 document.getElementById('openAdd').addEventListener('click',()=>openSheet(null));
 document.getElementById('scrim').addEventListener('click',closeSheet);
@@ -2157,6 +2186,7 @@ document.getElementById('fCancel').addEventListener('click',()=>run&&finishItem(
 const listEl=document.getElementById('list');
 listEl.addEventListener('click',e=>{
   if(dragging)return;
+  const dt=e.target.closest('[data-det]');if(dt){openDet(dt.dataset.det);return;}
   const go=e.target.closest('[data-go]');if(go){startRun(go.dataset.go);return;}
   const rep=e.target.closest('[data-rep]');
   if(rep){const it=state.items.find(i=>i.id===rep.dataset.rep);if(it)openSheet(it);return;}
