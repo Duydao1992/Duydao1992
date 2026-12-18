@@ -1172,7 +1172,8 @@ function schedule(items){
   /* thẻ cố định giữ chỗ trước, thẻ trôi nổi phải tránh ra */
   const used=items.filter(i=>i.fx&&!isPlanCard(i))
     .map(i=>({s:offOf(i.fx),e:offOf(i.fx)+Number(i.m)}));
-  const MINPART=15;                 /* không cắt vụn dưới 15 phút */
+  const MINPART=15;                 /* phần đầu phải đáng làm: ít nhất 15 phút */
+  const MINTAIL=GAP;                /* phần đuôi chỉ cần từ 5 phút trở lên */
   for(const i of items){
     let st,en, m=Number(i.m)||0, p1=null;
     if(run&&run.id===i.id){                 /* thẻ đang chạy: bắt đầu từ bây giờ, còn bao nhiêu tính bấy nhiêu */
@@ -1181,7 +1182,7 @@ function schedule(items){
       if(conf.length){
         const first=conf.reduce((a,b)=>b.s<a.s?b:a);
         const room=Math.round(first.s-st);
-        if(room>=MINPART&&m-room>=MINPART){  /* cắt: chạy sát giờ thẻ khoá, phần còn lại làm sau */
+        if(room>=MINPART&&m-room>=MINTAIL){  /* cắt: chạy sát giờ thẻ khoá, phần còn lại làm sau */
           p1={s:st,e:first.s}; used.push({s:p1.s,e:p1.e});
           m-=room; st=first.e+GAP;
           let g2=0;
@@ -1202,7 +1203,7 @@ function schedule(items){
         const first=conf.reduce((a,b)=>b.s<a.s?b:a);    /* khối chắn SỚM NHẤT */
         const last=conf.reduce((a,b)=>b.e>a.e?b:a);
         const room=Math.round(first.s-st);
-        if(!p1&&room>=MINPART&&m-room>=MINPART){        /* phần 1 lấp đúng khe trước thẻ khoá */
+        if(!p1&&room>=MINPART&&m-room>=MINTAIL){        /* phần 1 lấp đúng khe trước thẻ khoá */
           p1={s:st,e:first.s}; used.push({s:p1.s,e:p1.e});
           m-=room; st=first.e+GAP; continue;
         }
