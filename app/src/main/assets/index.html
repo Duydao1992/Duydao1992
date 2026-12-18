@@ -1127,7 +1127,7 @@ function schedule(items){
     const st8=stOf(i.id);
     if(st8){ fin.push(i); continue; }
     if(run&&run.id===i.id){ runs.push(i); continue; }
-    if(!isPlanCard(i)&&i.fx&&N<offOf(i.fx)+Number(i.m)){ anchor.push(i); continue; }   /* giờ cố định chưa qua */
+    if(!isPlanCard(i)&&i.fx&&N<offOf(i.fx)){ anchor.push(i); continue; }   /* chỉ neo khi GIỜ CHƯA TỚI */
     late.push(i);                      /* mọi việc còn lại đều vào hàng chờ, sắp theo ưu tiên */
   }
   const soon=[];
@@ -1137,7 +1137,9 @@ function schedule(items){
   const rk=i=> isPlanCard(i)?9 : (i.q===1?0 : (i.fx?1 : (i.q===2?2 : (i.q===3?3:4))));
   const pos=new Map(items.map((x,k)=>[x.id,k]));
   lateCount=late.filter(i=>plan[i.id].st<N).length;
-  late.sort((a,b)=>rk(a)-rk(b)||pos.get(a.id)-pos.get(b.id));
+  late.sort((a,b)=>rk(a)-rk(b)
+    || ((a.fx&&b.fx)?offOf(a.fx)-offOf(b.fx):0)
+    || pos.get(a.id)-pos.get(b.id));
   anchor.sort((a,b)=>offOf(a.fx)-offOf(b.fx));
 
   /* 4. xếp giờ */
@@ -1163,7 +1165,7 @@ function schedule(items){
     let st=cur, m=Number(i.m), g=0;
     if(isPlanCard(i)){ const fl=Math.max(PLANFLOOR,i.fx?offOf(i.fx):0); if(st<fl) st=fl; }
     while(g++<30){ const hit=blocks.find(b=>st<b.e&&st+m>b.s); if(!hit) break; st=hit.e+GAP; }
-    rows.push({i,st,en:st+m,late:false,gap:0,status:null,pushed:isLate,rank:isLate?r:-1});
+    rows.push({i,st,en:st+m,late:!!(i.fx&&!isPlanCard(i)&&N>offOf(i.fx)),gap:0,status:null,pushed:isLate,rank:isLate?r:-1});
     cur=st+m+GAP;
   };
   late.forEach((i,k)=>place(i,true,isPlanCard(i)?-1:k+1));
@@ -1908,7 +1910,7 @@ function renderList(){
     return restRow+`<article class="card${isPlanCard(i)?' plan':''}${isRun?' run':''}${hot?' hot':''}${fin?' fin':''}" data-id="${i.id}">
       <div class="bar" style="background:${c.c}"></div>
       <div class="body">
-        <div class="slot">${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${fxTag}</div>
+        <div class="slot">${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${st>=1440?'<div class="late">⏭ quá ngày</div>':''}${fxTag}</div>
         <div class="ttl">${tick}${isPlanCard(i)?'<span class="ptag">ĐẶC BIỆT</span>':''}${bang}${esc(i.t)}</div>
         <div class="meta">${quadHtml(i)}<span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
           <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+i.m+' phút'}</span>${detOf(i,todayDow)?`<button class="dbadge" data-det="${i.id}" type="button">📋 chi tiết</button>`:''}</div>
