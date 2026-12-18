@@ -385,7 +385,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .card.over .bar{opacity:.5}
 .bang{display:inline-block;background:#ff4d4f;color:#fff;font-size:10.5px;font-weight:800;border-radius:5px;padding:0 5px;margin-right:5px;vertical-align:1px}
 .slot{position:absolute;top:9px;right:42px;max-width:128px;font-weight:600;font-size:10px;color:var(--mu);font-variant-numeric:tabular-nums;text-align:right;line-height:1.35}
-.slot .fx{color:#8ab4ff}.slot .late{color:#ff7b7d}
+.slot .fx{color:#8ab4ff}.slot .late{color:#ff7b7d}.slot .nx{color:#7d8696}
 .card .meta{display:flex;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap}
 .chip{font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:999px;border:1px solid;white-space:nowrap}
 .mins{font-size:11.5px;color:var(--mu);font-variant-numeric:tabular-nums;font-weight:600}
@@ -1179,18 +1179,13 @@ function schedule(items){
     let st=cur, m=Number(i.m), g=0;
     if(isPlanCard(i)){ const fl=Math.max(PLANFLOOR,i.fx?offOf(i.fx):0); if(st<fl) st=fl; }
     while(g++<30){ const hit=blocks.find(b=>st<b.e&&st+m>b.s); if(!hit) break; st=hit.e+GAP; }
-    if(st+m>1440){                       /* không còn chỗ trong ngày -> giữ đúng giờ trong ngày, đánh ✗ */
-      const q=plan[i.id]||{st:0,en:m};
-      rows.push({i,st:q.st,en:q.en,late:false,gap:0,status:null,over:true,pushed:false,rank:-1});
-      return;                            /* không chiếm chỗ, việc ngắn phía sau vẫn vào được */
-    }
     rows.push({i,st,en:st+m,late:!!(i.fx&&!isPlanCard(i)&&N>offOf(i.fx)),gap:0,status:null,over:false,pushed:isLate,rank:isLate?r:-1});
     cur=st+m+GAP;
   };
   late.forEach((i,k)=>place(i,true,isPlanCard(i)?-1:k+1));
   soon.forEach(i=>place(i,false,-1));
 
-  rows.sort((a,b)=>(a.over?1:0)-(b.over?1:0)||a.st-b.st);
+  rows.sort((a,b)=>a.st-b.st);
   let prev=null;
   for(const r of rows){ r.gap=prev==null?0:Math.max(0,r.st-prev); prev=r.en+GAP; }
   return rows;
@@ -1833,6 +1828,14 @@ document.getElementById('pApply').addEventListener('click',()=>{
   if(nx) setTimeout(()=>{ if(!stOf(nx.i.id)) startRun(nx.i.id,true); },2200);
 });
 /* sang ngày mai thì áp dụng thật */
+function dropDupes(){                   /* dọn thẻ trùng id do lỗi kéo thả bản cũ */
+  const seen=new Set(), keep=[];
+  for(const i of state.items){ if(!i||!i.id||seen.has(i.id)) continue; seen.add(i.id); keep.push(i); }
+  if(keep.length!==state.items.length){
+    LOG('WARN','Đã dọn '+(state.items.length-keep.length)+' thẻ bị nhân đôi do lỗi kéo thả bản cũ');
+    state.items=keep; save();
+  }
+}
 function applyPending(){
   const P=state.pend;
   if(!P||P.d!==d10()) return;
@@ -1903,6 +1906,7 @@ function repLabel(i){
 }
 let hideDone=false;
 function renderList(){
+  if(dragging) return;                 /* đang kéo thẻ: không vẽ lại, tránh nhân đôi thẻ */
   const all=schedule(visible()),box=document.getElementById('list'),N=nowMin();
   const nDone=all.filter(r=>r.status).length;
   const hb=document.getElementById('hideDone');
@@ -1916,7 +1920,7 @@ function renderList(){
     note.textContent='⚡ '+lateCount+' việc đã trễ — toàn bộ việc còn lại được sắp lại theo ưu tiên: ★! → 🔒 quá giờ → ★ → !x → xx';
   }
   box.innerHTML=rows.map((r,idx)=>{
-    const {i,st,en,late,status,over}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
+    const {i,st,en,late,status}=r, over=false, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
     const hot=!fin&&!isRun&&i.fx&&N>=offOf(i.fx)-1&&N<offOf(i.fx)+Math.max(5,Number(i.m));
     const restRow=idx>0?`<div class="rest">· nghỉ ${GAP} phút ·</div>`:'';
     let pom='<div class="pom"></div>';
@@ -1928,7 +1932,7 @@ function renderList(){
     }
     const fxTag=isPlanCard(i)?(i.fx?`<div class="fx pfx">⏳ từ ${esc(i.fx)}</div>`:'')
       :i.fx?`<div class="${late?'late':'fx'}">🔒 ${esc(i.fx)}${late?' · trễ':''}</div>`
-      :(r.pushed?`<div class="late">ưu tiên ${r.rank}</div>`:'');
+      :((r.pushed&&state.autoP!==false)?`<div class="late">ưu tiên ${r.rank}</div>`:'');
     const repCls=i.rep==='week'?'rep on':(i.rep==='except'?'rep ex':'rep');
     const tick=status==='done'?'<span class="tick v">✓</span>':status==='cancel'?'<span class="tick x">✗</span>'
       :over?'<span class="tick o">✗</span>':'';
@@ -1936,7 +1940,7 @@ function renderList(){
     return restRow+`<article class="card${isPlanCard(i)?' plan':''}${isRun?' run':''}${hot?' hot':''}${fin?' fin':''}${over?' over':''}" data-id="${i.id}">
       <div class="bar" style="background:${c.c}"></div>
       <div class="body">
-        <div class="slot">${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${over?'<div class="late">✗ hết chỗ hôm nay</div>':''}${fxTag}</div>
+        <div class="slot">${en-st<1?HM(st):(HM(st)+'–'+HM(en))}${st>=1440?'<div class="nx">⏭ hôm sau</div>':''}${fxTag}</div>
         <div class="ttl">${tick}${isPlanCard(i)?'<span class="ptag">ĐẶC BIỆT</span>':''}${bang}${esc(i.t)}</div>
         <div class="meta">${quadHtml(i)}<span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
           <span class="mins">${isPlanCard(i)?'<span class="pfree">∞ không giới hạn</span>':(i.pn?i.pn+' 🍅 · ':'')+i.m+' phút'}</span>${detOf(i,todayDow)?`<button class="dbadge" data-det="${i.id}" type="button">📋 chi tiết</button>`:''}</div>
@@ -2431,9 +2435,15 @@ listEl.addEventListener('pointermove',e=>{
 function endDrag(){
   if(!drag)return;
   const{el,ph}=drag;ph.replaceWith(el);el.classList.remove('dragging');el.removeAttribute('style');drag=null;
-  const order=[...listEl.querySelectorAll('.card')].map(c=>c.dataset.id);
+  const seen=new Set();
+  const order=[...listEl.querySelectorAll('.card')].map(c=>c.dataset.id)
+    .filter(id=>id&&!seen.has(id)&&seen.add(id));        /* mỗi thẻ chỉ lấy 1 lần */
   const vis=visible().map(i=>i.id);
   const q=order.filter(id=>vis.includes(id)).map(id=>state.items.find(i=>i.id===id));
+  if(q.length!==vis.length||q.some(x=>!x)){              /* lệch -> không ghi đè, giữ nguyên dữ liệu */
+    LOG('WARN','Bỏ qua lần đổi thứ tự này (danh sách đang vẽ lại) — dữ liệu giữ nguyên');
+    render();setTimeout(()=>{dragging=false;},60);return;
+  }
   let k=0;state.items=state.items.map(i=>vis.includes(i.id)?q[k++]:i);
   if(state.autoP!==false){
     state.autoP=false;
@@ -2880,7 +2890,7 @@ addEventListener('claude:export',e=>{
 addEventListener('visibilitychange',()=>{ if(!document.hidden){ if(run) step(); clockWatch(); render(); } });
 function start(d){
   if(d&&Array.isArray(d.items)) state={...state,...d,voice:{...state.voice,...(d.voice||{})}};
-  seedHistory(); applyPending();
+  seedHistory(); applyPending(); dropDupes();
   render();paintVoice();paintGoals();paintMsgs();paintLog();makeAccordions();
   LOG('INFO','Mở app · '+visible().length+' thẻ hôm nay · giọng '+(state.voice.on?state.voice.engine:'tắt')
     +' · native '+(BR?'CÓ':'KHÔNG')+' · TTS native '+(BR&&BR.speak?'CÓ':'KHÔNG'));
