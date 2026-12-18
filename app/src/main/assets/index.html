@@ -242,7 +242,8 @@
 <style>
 :root{--bg:#0d1016;--s1:#161a22;--s2:#1e2430;--bd:#2b3240;--tx:#e9edf4;--mu:#8b95a7;--r:16px;--gold:#f0c419;--ok:#35c759}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--tx);font-family:"Be Vietnam Pro",system-ui,-apple-system,sans-serif}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:Quicksand,"Be Vietnam Pro",system-ui,-apple-system,sans-serif;font-weight:500;-webkit-font-smoothing:antialiased}
+b,strong{font-weight:700}
 body{max-width:460px;margin:0 auto;padding-bottom:84px;overscroll-behavior-y:none}
 button,input,select,textarea{font-family:inherit;color:inherit}
 @keyframes blink{0%,100%{opacity:1}55%{opacity:.28}}
@@ -273,7 +274,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 </header>
 
 <style>
-.creed{margin:2px 16px 11px;background:#1a1f3c;border:2px solid #c9a227;border-radius:20px;padding:13px 14px 14px;text-align:center;font-family:Quicksand,"Be Vietnam Pro",sans-serif}
+.creed{margin:2px 16px 11px;background:#1a1f3c;border:2px solid #c9a227;border-radius:20px;padding:13px 14px 14px;text-align:center}
 .creed .a{color:var(--gold);font-size:17px;font-weight:700;line-height:1.3}
 .creed .b{color:#eef1f8;font-size:12.5px;font-weight:500;line-height:1.55;margin-top:7px}
 </style>
@@ -335,10 +336,10 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .qname{font-size:20px;font-weight:700;margin-top:9px;letter-spacing:-.3px;line-height:1.25}
 .qcd{font-size:46px;font-weight:700;color:#4a9bff;letter-spacing:-2px;line-height:1.05;margin-top:9px;font-variant-numeric:tabular-nums}
 .quest.brk .qcd{color:var(--gold)}
-.qsub{font-size:11.5px;color:var(--mu);margin-top:4px}
+.qsub{font-size:11.5px;color:var(--mu);margin-top:4px;font-weight:600}
 .qbar{height:9px;border-radius:999px;background:#242b38;overflow:hidden;margin-top:8px}
 .qbar i{display:block;height:100%;background:#13875a;border-radius:999px;transition:width .4s linear}
-.qnext{font-size:12px;color:var(--mu);margin-top:11px;line-height:1.45}
+.qnext{font-size:12px;color:var(--mu);margin-top:11px;line-height:1.45;font-weight:600}
 .qrow{display:flex;gap:8px;margin-top:12px}
 .qrow button{flex:1;border-radius:14px;padding:11px 6px 10px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
 .qrow button b.ic{font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;height:17px;letter-spacing:2px}
@@ -361,11 +362,11 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .tick{font-weight:800;margin-right:5px}
 .tick.v{color:var(--ok)}.tick.x{color:#ff7b7d}
 .bang{display:inline-block;background:#ff4d4f;color:#fff;font-size:10.5px;font-weight:800;border-radius:5px;padding:0 5px;margin-right:5px;vertical-align:1px}
-.slot{position:absolute;top:9px;right:10px;font-size:10px;color:var(--mu);font-variant-numeric:tabular-nums;text-align:right;line-height:1.35}
+.slot{position:absolute;top:9px;right:10px;font-weight:600;font-size:10px;color:var(--mu);font-variant-numeric:tabular-nums;text-align:right;line-height:1.35}
 .slot .fx{color:#8ab4ff}.slot .late{color:#ff7b7d}
 .card .meta{display:flex;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap}
 .chip{font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:999px;border:1px solid;white-space:nowrap}
-.mins{font-size:11.5px;color:var(--mu);font-variant-numeric:tabular-nums}
+.mins{font-size:11.5px;color:var(--mu);font-variant-numeric:tabular-nums;font-weight:600}
 .quad{margin-left:auto;font-size:10px;font-weight:600;border:1px solid;border-radius:999px;padding:2px 8px;white-space:nowrap}
 .quad b{font-weight:800;letter-spacing:.5px}
 .foot{display:flex;align-items:center;gap:7px;margin-top:8px}
@@ -482,7 +483,7 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .msg .k{font-size:10.5px;color:var(--mu);margin-bottom:5px;line-height:1.4}
 .msg textarea{width:100%;background:var(--s2);border:1px solid var(--bd);border-radius:12px;padding:10px 11px;font-size:13px;line-height:1.5;resize:vertical;min-height:62px}
 .reset{width:100%;background:rgba(255,77,79,.1);border:1px solid rgba(255,77,79,.3);color:#ff7b7d;border-radius:12px;padding:11px;font-size:12.5px;font-weight:600}
-.logbox{background:#0a0d12;border:1px solid var(--bd);border-radius:12px;padding:10px;max-height:290px;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.logbox{font-weight:400;background:#0a0d12;border:1px solid var(--bd);border-radius:12px;padding:10px;max-height:290px;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
 .logbox .e{color:#ff8a8c}.logbox .w{color:#e9c44a}.logbox .i{color:#7f8aa0}.logbox .t{color:#4d5668}
 .logacts{display:flex;gap:6px;margin-top:10px}
 .logacts button{flex:1;background:var(--s2);border:1px solid var(--bd);color:var(--mu);border-radius:11px;padding:10px 4px;font-size:11.5px;font-weight:600}
@@ -2048,7 +2049,7 @@ function drawWeekPng(off){
   const cv=document.createElement('canvas');
   const R=2; cv.width=W*R; cv.height=H*R;
   const x=cv.getContext('2d'); x.scale(R,R);
-  const F=(w,sz)=>`${w} ${sz}px "Be Vietnam Pro", sans-serif`;
+  const F=(w,sz)=>`${w} ${sz}px Quicksand, "Be Vietnam Pro", sans-serif`;
   x.fillStyle='#0d1016'; x.fillRect(0,0,W,H);
 
   let totPlan=0,totDone=0;
