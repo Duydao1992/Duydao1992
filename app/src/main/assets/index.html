@@ -1189,19 +1189,19 @@ function schedule(items){
     if(run&&run.id===i.id){                 /* thẻ đang chạy: bắt đầu từ bây giờ, còn bao nhiêu tính bấy nhiêu */
       st=Math.round(N); m=Math.max(1,Math.round(remainSec()/60));
       { const k=used.findIndex(b=>b.id===i.id); if(k>=0) used.splice(k,1); }  /* bỏ chỗ giữ tạm */
-      const conf=used.filter(b=>st<b.e&&st+m>b.s);
+      const conf=used.filter(b=>st<b.e+GAP&&st+m>b.s-GAP);   /* kể cả 5 phút nghỉ hai bên */
       if(conf.length){
         const first=conf.reduce((a,b)=>b.s<a.s?b:a);
-        const room=Math.round(first.s-st);
-        /* đang chạy thì CẮT NGAY tại giờ khoá, dù phần đầu chỉ vài phút — phần còn lại làm bù sau */
+        const room=Math.round(first.s-GAP-st);     /* chừa 5 phút nghỉ trước giờ khoá */
+        /* đang chạy thì CẮT NGAY trước giờ khoá, dù phần đầu chỉ vài phút — phần còn lại làm bù sau */
         if(room>=1&&m-room>=1){
-          p1={s:st,e:first.s}; used.push({s:p1.s,e:p1.e,id:i.id});
+          p1={s:st,e:st+room}; used.push({s:p1.s,e:p1.e,id:i.id});
           m-=room; st=first.e+GAP;
         } else {
           st=conf.reduce((a,b)=>b.e>a.e?b:a).e+GAP;
         }
         let g2=0;
-        while(g2++<200){ const c2=used.filter(b=>b.id!==i.id&&st<b.e&&st+m>b.s); if(!c2.length) break;
+        while(g2++<200){ const c2=used.filter(b=>b.id!==i.id&&st<b.e+GAP&&st+m>b.s-GAP); if(!c2.length) break;
           st=c2.reduce((a,b)=>b.e>a.e?b:a).e+GAP; }
       }
       en=st+m; used.push({s:st,e:en,id:i.id});
@@ -1212,13 +1212,13 @@ function schedule(items){
       const from0=t;                 /* nhớ chỗ đang rảnh, để việc ngắn phía sau còn lấp vào */
       let g=0;                       /* né thẻ cố định lẫn thẻ đã xếp; khe vừa thì cắt đôi */
       while(g++<200){
-        const conf=used.filter(b=>b.id!==i.id&&st<b.e&&st+Math.max(m,1)>b.s);
+        const conf=used.filter(b=>b.id!==i.id&&st<b.e+GAP&&st+Math.max(m,1)>b.s-GAP);
         if(!conf.length) break;
         const first=conf.reduce((a,b)=>b.s<a.s?b:a);    /* khối chắn SỚM NHẤT */
         const last=conf.reduce((a,b)=>b.e>a.e?b:a);
-        const room=Math.round(first.s-st);
+        const room=Math.round(first.s-GAP-st);          /* chừa 5 phút nghỉ trước thẻ khoá */
         if(!p1&&room>=MINPART&&m-room>=MINTAIL){        /* phần 1 lấp đúng khe trước thẻ khoá */
-          p1={s:st,e:first.s}; used.push({s:p1.s,e:p1.e,id:i.id});
+          p1={s:st,e:st+room}; used.push({s:p1.s,e:p1.e,id:i.id});
           m-=room; st=first.e+GAP; continue;
         }
         st=last.e+GAP;
