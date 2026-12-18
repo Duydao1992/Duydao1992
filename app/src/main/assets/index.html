@@ -573,6 +573,9 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .dows{display:flex;gap:5px;margin-top:9px}
 .dows button{flex:1;background:var(--s2);border:1.5px solid var(--bd);border-radius:10px;padding:9px 0;font-size:11.5px;font-weight:700;color:var(--mu)}
 .dows button.off{background:rgba(255,77,79,.14);border-color:rgba(255,77,79,.5);color:#ff7b7d;text-decoration:line-through}
+.dows button.sel{background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.6);color:#8ab4ff}
+.dows button.has::after{content:'•';margin-left:3px;color:var(--ok)}
+.dbadge{font-size:10.5px;color:#8ab4ff;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.4);border-radius:999px;padding:2px 7px;font-weight:600}
 .acts{display:flex;gap:8px;margin-top:18px}
 .acts .save{flex:1;background:var(--tx);color:#0d1016;border:0;border-radius:13px;padding:14px;font-size:14.5px;font-weight:700}
 .acts .del{background:rgba(255,77,79,.12);color:#ff7b7d;border:1px solid rgba(255,77,79,.35);border-radius:13px;padding:0 16px;font-size:13px;font-weight:600}
@@ -621,6 +624,17 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
     <div style="font-size:10.5px;color:var(--mu);margin-top:9px">Chạm vào ngày để <b>bỏ</b> không lặp:</div>
     <div class="dows" id="fDows"></div>
   </div>
+  <span class="lb">Chi tiết nhiệm vụ</span>
+  <div class="seg2" style="margin-bottom:8px">
+    <button id="dOne" type="button">Dùng chung 1 nội dung</button>
+    <button id="dWeek" type="button">Mỗi thứ một nội dung</button>
+  </div>
+  <div id="dDowWrap" style="display:none"><div class="dows" id="dDows" style="margin-top:0;margin-bottom:8px"></div></div>
+  <textarea class="inp" id="dText" rows="4" style="line-height:1.6;resize:vertical" placeholder="VD:
+1. Khởi động 5 phút
+2. Chạy 3 km
+3. Giãn cơ, uống nước"></textarea>
+  <div class="vstat" id="dHint" style="text-align:left">Để trống nếu nhiệm vụ không cần ghi chi tiết.</div>
   <div class="acts"><button class="del" id="fDel" type="button" hidden>Xoá</button><button class="save" id="fSave" type="button">Thêm vào ngày</button></div>
 </div>
 
@@ -661,7 +675,13 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .fph{font-size:12px;color:var(--mu);margin-top:8px}
 .fsub{font-size:12px;color:var(--mu)}
 .fnext{font-size:12.5px;color:var(--mu);margin-top:13px;line-height:1.5;max-width:330px}
-.frow{display:flex;gap:8px;margin-top:18px;width:100%;max-width:360px}
+.fdet{margin-top:13px;width:100%;max-width:360px}
+.fchev{width:100%;background:var(--s2);border:1px solid #3a4356;color:#8ab4ff;border-radius:12px;padding:11px;font-size:12.5px;font-weight:700;display:none}
+.fchev.on{display:block}
+.fpanel{display:none;margin-top:8px;background:#11151d;border:1px solid var(--bd);border-radius:12px;padding:12px 13px;text-align:left;font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-word;max-height:36vh;overflow:auto}
+.fpanel.on{display:block}
+.fpanel .dh{font-size:10.5px;color:var(--mu);font-weight:700;letter-spacing:.4px;margin-bottom:7px}
+.frow{display:flex;gap:8px;margin-top:14px;width:100%;max-width:360px}
 .frow button{flex:1;border-radius:13px;padding:13px 4px;font-size:13px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--mu)}
 .frow .ok{color:#5fd97f}.frow .no{color:#ff7b7d}.frow .pz{color:#8ab4ff}
 </style>
@@ -678,7 +698,11 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
   </div>
   <div class="fsub" id="fSub">còn lại / tổng — phút</div>
   <div class="fnext" id="fNext"></div>
-  <div class="frow"><button class="pz" id="fPause">⏸</button><button id="fStop">⏹</button></div>
+  <div class="fdet">
+    <button class="fchev" id="fDetBtn" type="button">▾ Chi tiết nhiệm vụ</button>
+    <div class="fpanel" id="fDetPanel"></div>
+  </div>
+  <div class="frow"><button class="pz" id="fPause" style="font-size:16px">▮▮</button><button id="fStop" style="font-size:16px">■</button></div>
   <div class="frow"><button class="ok" id="fDone">✓ Hoàn thành</button><button class="no" id="fCancel">✗ Huỷ</button></div>
 </div>
 <button class="pill" id="pill"></button>
@@ -740,8 +764,16 @@ const MSGDEF=[
 const DEFMSG=Object.fromEntries(MSGDEF.map(m=>[m[0],m[2]]));
 
 const seed=[
-  {id:'s1',t:'Thiền & tụng kinh sáng',  k:'tu',m:45, rep:'week'},
-  {id:'s2',t:'Chạy bộ + giãn cơ',       k:'sk',m:40, rep:'week'},
+  {id:'s1',t:'Thiền & tụng kinh sáng',  k:'tu',m:45, rep:'week',
+   det:{mode:'one',one:'1. Rửa mặt, súc miệng, ngồi ngay ngắn\n2. Tĩnh tâm theo dõi hơi thở 10 phút\n3. Tụng kinh 25 phút\n4. Hồi hướng, ngồi yên 10 phút'}},
+  {id:'s2',t:'Chạy bộ + giãn cơ',       k:'sk',m:40, rep:'week',
+   det:{mode:'week',days:{1:'1. Khởi động khớp 5 phút\n2. Chạy nhẹ 3 km\n3. Giãn cơ chân 5 phút',
+     2:'1. Khởi động 5 phút\n2. Chạy biến tốc 20 phút\n3. Giãn cơ toàn thân',
+     3:'1. Đi bộ nhanh 30 phút\n2. Hít thở sâu 10 nhịp',
+     4:'1. Khởi động 5 phút\n2. Chạy dài 5 km nhịp chậm\n3. Giãn cơ 10 phút',
+     5:'1. Khởi động 5 phút\n2. Chạy nhẹ 3 km\n3. Plank 3 hiệp 1 phút',
+     6:'1. Đạp xe 40 phút\n2. Giãn cơ lưng',
+     0:'Nghỉ chủ động: đi bộ 30 phút ngoài trời, không ép nhịp'}}},
   {id:'s3',t:'Deep work — dự án chính', k:'cv',m:150,rep:'except',ex:[0],pom:true,pn:5},
   {id:'s4',t:'Viết mục tiêu & hình dung',k:'lh',m:20,rep:'week'},
   {id:'s5',t:'Ăn trưa cùng gia đình',   k:'gd',m:60, rep:'week',fx:'11:30'},
@@ -814,6 +846,13 @@ const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()+d.get
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const histOn=d=>(state.hist[d]||{});
 const stOf=id=>histOn(d10())[id]||null;        /* 'done' | 'cancel' | null */
+function detOf(i,dow){                          /* chi tiết nhiệm vụ của ngày dow */
+  const d=i&&i.det; if(!d) return '';
+  if(d.mode==='week') return ((d.days||{})[dow]||'').trim();
+  return (d.one||'').trim();
+}
+const hasDet=i=>{const d=i&&i.det;if(!d)return false;
+  return d.mode==='week'?Object.values(d.days||{}).some(x=>(x||'').trim()):!!(d.one||'').trim();};
 const isFin=id=>!!stOf(id);
 
 state.items=state.items.map(i=>{
@@ -1028,7 +1067,7 @@ function togglePause(){
   const i=state.items.find(x=>x.id===run.id);
   if(run.paused){ run.endAt=Date.now()+run.pLeft*1000; run.paused=false; speak('resume',{ten:i?i.t:'',con:Math.max(1,Math.round(run.pLeft/60))}); }
   else { run.pLeft=segLeft(); run.paused=true; speak('pause',{ten:i?i.t:''}); }
-  LOG('INFO',(run.paused?'⏸ Tạm dừng':'▶ Chạy tiếp')+' "'+(i?i.t:'')+'"');
+  LOG('INFO',(run.paused?'▮▮ Tạm dừng':'▶ Chạy tiếp')+' "'+(i?i.t:'')+'"');
   pushPlan(); renderQuest();
 }
 
@@ -1098,8 +1137,8 @@ function questHtml(){
       <div class="qsub">còn lại / tổng ${i.m} phút${i.pn?' · '+i.pn+' pomodoro':''}</div>
       <div class="qbar"><i id="qBar" style="width:0%"></i></div>
       <div class="qnext">${nx?('Nhiệm vụ kế: '+esc(nx.i.t)+' (sau '+GAP+' phút nghỉ)'):'Đây là nhiệm vụ cuối của hôm nay.'}</div>
-      <div class="qrow"><button class="qmain" data-q="pause">${run.paused?'▶':'⏸'}</button>
-        <button data-q="stop">⏹</button>
+      <div class="qrow"><button class="qmain" data-q="pause" style="font-size:16px">${run.paused?'▶':'▮▮'}</button>
+        <button data-q="stop" style="font-size:16px">■</button>
         <button class="qfocus" data-q="focus">Màn hình tập trung</button></div>
       <div class="qrow3"><button class="ok" data-q="done">✓ Hoàn thành</button><button class="no" data-q="cancel">✗ Huỷ</button></div></div>`;
   }
@@ -1125,7 +1164,8 @@ function renderQuest(){
 }
 function openFocus(){
   if(!run) return;
-  focusOn=true;
+  focusOn=true; detOpen=false;
+  document.getElementById('fDetPanel').classList.remove('on');
   document.getElementById('focus').classList.add('on');
   document.getElementById('pill').classList.remove('on');
   if(BR&&BR.keepAwake){try{BR.keepAwake(true);}catch(_){}}
@@ -1155,7 +1195,15 @@ function paintRun(){
     document.getElementById('fSub').textContent='còn lại / tổng '+i.m+' phút';
     const nx=nextAfter(run.id);
     document.getElementById('fNext').textContent=nx?('Nhiệm vụ kế: '+nx.i.t+' (sau '+GAP+' phút nghỉ)'):'Đây là nhiệm vụ cuối của hôm nay.';
-    document.getElementById('fPause').textContent=run.paused?'▶':'⏸';
+    document.getElementById('fPause').textContent=run.paused?'▶':'▮▮';
+    const det=detOf(i,todayDow), btn=document.getElementById('fDetBtn');
+    btn.classList.toggle('on',!!det);
+    if(!det){ document.getElementById('fDetPanel').classList.remove('on'); detOpen=false; }
+    if(det&&document.getElementById('fDetPanel').dataset.src!==det){
+      document.getElementById('fDetPanel').dataset.src=det;
+      document.getElementById('fDetPanel').innerHTML='<div class="dh">CHI TIẾT'+(i.det&&i.det.mode==='week'?(' · '+DOW[todayDow].toUpperCase()):'')+'</div>'+esc(det);
+    }
+    btn.textContent=(detOpen?'▴':'▾')+' Chi tiết nhiệm vụ';
     const C=2*Math.PI*110,arc=document.getElementById('fArc');
     arc.setAttribute('stroke-dasharray',C.toFixed(1));
     arc.setAttribute('stroke-dashoffset',(C*(1-Math.max(0,Math.min(1,pct/100)))).toFixed(1));
@@ -1222,7 +1270,7 @@ function renderList(){
         <div class="slot">${hm(st)}–${hm(en)}${fxTag}</div>
         <div class="ttl">${tick}${bang}${esc(i.t)}</div>
         <div class="meta"><span class="chip" style="color:${c.c};border-color:${c.c}44;background:${c.c}14">${esc(c.n)}</span>
-          <span class="mins">${i.pn?i.pn+' 🍅 · ':''}${i.m} phút</span><span class="stars">${starHtml(i.s||3)}</span></div>
+          <span class="mins">${i.pn?i.pn+' 🍅 · ':''}${i.m} phút</span>${detOf(i,todayDow)?'<span class="dbadge">📋 chi tiết</span>':''}<span class="stars">${starHtml(i.s||3)}</span></div>
         <div class="foot">${pom}${isRun||fin?'':`<button class="go" data-go="${i.id}" type="button">▶</button>`}<button class="${repCls}" data-rep="${i.id}" type="button">${repLabel(i)}</button></div>
       </div>
       <div class="grip" data-grip="${i.id}">⠿</div>
@@ -1345,8 +1393,9 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['today','h
 
 /* ===================== FORM THẺ ===================== */
 let editing=null,touchedStar=false;
-let form={k:'cv',m:30,pn:0,unit:'min',s:3,u:false,rep:'day',ex:[],fx:null,pom:true};
+let form={k:'cv',m:30,pn:0,unit:'min',s:3,u:false,rep:'day',ex:[],fx:null,pom:true,det:{mode:'one',one:'',days:{}},detDow:todayDow};
 document.getElementById('fDows').innerHTML=[1,2,3,4,5,6,0].map(d=>`<button type="button" data-d="${d}">${DOWS[d]}</button>`).join('');
+document.getElementById('dDows').innerHTML=[1,2,3,4,5,6,0].map(d=>`<button type="button" data-dd="${d}">${DOWS[d]}</button>`).join('');
 function quickVals(){ return form.unit==='pom'?[1,2,3,4,6,8]:[15,30,45,60,90,120]; }
 function paintCats(){
   document.getElementById('fCats').innerHTML=
@@ -1384,12 +1433,46 @@ function paintForm(){
   const ex=document.getElementById('rEx');ex.classList.toggle('on',form.rep==='except');ex.classList.toggle('ex',form.rep==='except');
   document.getElementById('fDowWrap').style.display=form.rep==='except'?'block':'none';
   document.querySelectorAll('#fDows button').forEach(b=>b.classList.toggle('off',(form.ex||[]).includes(Number(b.dataset.d))));
+  paintDet();
+}
+function paintDet(){
+  const wk=form.det.mode==='week';
+  document.getElementById('dOne').classList.toggle('on',!wk);
+  document.getElementById('dWeek').classList.toggle('on',wk);
+  document.getElementById('dDowWrap').style.display=wk?'block':'none';
+  document.querySelectorAll('#dDows button').forEach(b=>{
+    const d=Number(b.dataset.dd);
+    b.classList.toggle('sel',wk&&d===form.detDow);
+    b.classList.toggle('has',!!((form.det.days||{})[d]||'').trim());
+  });
+  document.getElementById('dText').value=wk?((form.det.days||{})[form.detDow]||''):(form.det.one||'');
+  document.getElementById('dHint').textContent=wk
+    ? 'Đang điền cho '+DOW[form.detDow]+'. Chạm thứ khác để điền tiếp; thứ nào có chấm xanh là đã có nội dung.'
+    : 'Nội dung này dùng cho mọi ngày nhiệm vụ chạy.';
+}
+document.getElementById('dOne').addEventListener('click',()=>{form.det.mode='one';paintDet();});
+document.getElementById('dWeek').addEventListener('click',()=>{form.det.mode='week';form.detDow=form.detDow??todayDow;paintDet();});
+document.getElementById('dDows').addEventListener('click',e=>{
+  const b=e.target.closest('[data-dd]');if(!b)return;form.detDow=Number(b.dataset.dd);paintDet();});
+document.getElementById('dText').addEventListener('input',e=>{
+  const v=e.target.value;
+  if(form.det.mode==='week'){form.det.days=form.det.days||{};form.det.days[form.detDow]=v;
+    const b=document.querySelector('#dDows [data-dd="'+form.detDow+'"]');if(b)b.classList.toggle('has',!!v.trim());}
+  else form.det.one=v;});
+function detClean(d){
+  if(!d) return undefined;
+  if(d.mode==='week'){
+    const days={}; for(const k of Object.keys(d.days||{})) if((d.days[k]||'').trim()) days[k]=d.days[k];
+    return Object.keys(days).length?{mode:'week',days}:undefined;
+  }
+  return (d.one||'').trim()?{mode:'one',one:d.one}:undefined;
 }
 function openSheet(item){
   editing=item||null;touchedStar=!!item;
   const c=item?CATof(item.k):CATof('cv');
-  form=item?{k:item.k,m:item.m,pn:item.pn||0,unit:item.pn?'pom':'min',s:item.s||c.s,u:!!item.u,rep:item.rep,ex:(item.ex||[]).slice(),fx:item.fx||null,pom:!!item.pom}
-           :{k:'cv',m:30,pn:0,unit:'min',s:c.s,u:c.u,rep:'day',ex:[],fx:null,pom:true};
+  const dt=item&&item.det?{mode:item.det.mode||'one',one:item.det.one||'',days:{...(item.det.days||{})}}:{mode:'one',one:'',days:{}};
+  form=item?{k:item.k,m:item.m,pn:item.pn||0,unit:item.pn?'pom':'min',s:item.s||c.s,u:!!item.u,rep:item.rep,ex:(item.ex||[]).slice(),fx:item.fx||null,pom:!!item.pom,det:dt,detDow:todayDow}
+           :{k:'cv',m:30,pn:0,unit:'min',s:c.s,u:c.u,rep:'day',ex:[],fx:null,pom:true,det:dt,detDow:todayDow};
   document.getElementById('fName').value=item?item.t:'';
   document.getElementById('sheetTitle').textContent=item?'Sửa thẻ':'Thêm thẻ mới';
   document.getElementById('fSave').textContent=item?'Lưu thay đổi':'Thêm vào ngày';
@@ -1448,7 +1531,8 @@ document.getElementById('fSave').addEventListener('click',()=>{
     ex:form.rep==='except'?(form.ex||[]).slice():undefined,
     d:form.rep==='day'?todayDow:undefined,
     fx:form.fx||undefined,
-    pom:form.k==='cv'?(isPom?true:!!form.pom):undefined};
+    pom:form.k==='cv'?(isPom?true:!!form.pom):undefined,
+    det:detClean(form.det)};
   if(editing) Object.keys(o).forEach(k=>o[k]===undefined?delete editing[k]:editing[k]=o[k]);
   else state.items.push({id:uid(),...o});
   LOG('INFO',(editing?'Sửa':'Thêm')+' thẻ "'+t+'" — '+m+' phút'+(isPom?' ('+form.pn+' pomodoro)':''));
@@ -1512,6 +1596,12 @@ document.getElementById('questWrap').addEventListener('click',e=>{
   else if(a==='later'){pending=null;renderQuest();LOG('INFO','Hoãn, bấm ▶ trên thẻ để chạy sau');}
 });
 document.getElementById('pill').addEventListener('click',openFocus);
+let detOpen=false;
+document.getElementById('fDetBtn').addEventListener('click',()=>{
+  detOpen=!detOpen;
+  document.getElementById('fDetPanel').classList.toggle('on',detOpen);
+  document.getElementById('fDetBtn').textContent=(detOpen?'▴':'▾')+' Chi tiết nhiệm vụ';
+  LOG('INFO',(detOpen?'Mở':'Đóng')+' chi tiết nhiệm vụ');});
 document.getElementById('fExit').addEventListener('click',closeFocus);
 document.getElementById('fPause').addEventListener('click',togglePause);
 document.getElementById('fStop').addEventListener('click',()=>stopRun(true));
