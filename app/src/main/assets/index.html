@@ -1201,7 +1201,9 @@ function schedule(items){
   const rows=[], blocks=anchor.map(i=>({s:offOf(i.fx),e:offOf(i.fx)+Number(i.m)}));
   for(const i of fin){
     const r=state.rec.map[i.id]||{};
-    const st=r.s!=null?r.s:plan[i.id].st, en=r.e!=null?r.e:plan[i.id].en;
+    let st,en;
+    if(i.fx&&!isPlanCard(i)){ st=offOf(i.fx); en=st+Number(i.m); }   /* có mốc giờ -> đứng đúng mốc */
+    else { st=r.s!=null?r.s:plan[i.id].st; en=r.e!=null?r.e:plan[i.id].en; }
     rows.push({i,st,en,late:false,gap:0,status:stOf(i.id),pushed:false,rank:-1});
   }
   let cur=0;
@@ -1958,7 +1960,7 @@ function renderWheel(){
       <span class="vl"${col?` style="color:${col}"`:''}>${v?dur(v):'—'}${g?' / '+dur(g):''}</span>
       <span class="pp">${v?pc.toFixed(0)+'%':''}</span></div>`;}).join('');
 }
-const quadHtml=i=>{const Q=QU(i.q),ur=isUrgent(i.q)&&!isFin(i.id);
+const quadHtml=i=>{const Q=QU(i.q),ur=i.q===1&&!isFin(i.id);   /* chỉ ★! mới nháy */
   return `<span class="quad${ur?' blink':''}" style="color:${Q.c};border-color:${Q.c}55;background:${Q.c}14"><b>${Q.sym}</b> ${Q.short}</span>`;};
 function repLabel(i){
   if(i.rep==='week') return '🔁 Cả tuần';
