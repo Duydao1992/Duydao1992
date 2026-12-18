@@ -500,6 +500,15 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 <style>
 .vsec{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);padding:13px;margin:10px 0}
 .vsec h3{font-size:13px;margin:0 0 10px;font-weight:700}
+#pane-set .vsec{padding:0}
+#pane-set .vsec h3{display:flex;align-items:center;gap:10px;margin:0;padding:14px 13px;cursor:pointer;-webkit-user-select:none;user-select:none}
+#pane-set .vsec h3 .ti{flex:1;min-width:0}
+#pane-set .vsec h3 .ti small{display:block;font-size:10.5px;color:var(--mu);font-weight:500;margin-top:3px}
+#pane-set .vsec h3 .chev{font-style:normal;font-size:12px;color:var(--mu);transition:transform .18s;flex:0 0 auto}
+#pane-set .vsec.open h3 .chev{transform:rotate(180deg);color:var(--tx)}
+#pane-set .vsec.open h3{border-bottom:1px solid var(--bd)}
+#pane-set .vbody{display:none;padding:13px}
+#pane-set .vsec.open .vbody{display:block}
 .vrow{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .vrow .tt{font-size:12.5px;font-weight:600}
 .vrow .ts{font-size:10.5px;color:var(--mu);margin-top:2px}
@@ -2290,6 +2299,35 @@ function perm(fn,name){
 document.getElementById('pNoti').addEventListener('click',()=>perm('askNotify','thông báo'));
 document.getElementById('pBat').addEventListener('click',()=>perm('askBattery','tắt tối ưu pin'));
 document.getElementById('pAlarm').addEventListener('click',()=>perm('askAlarm','báo thức chính xác'));
+const ACCSUB={
+  'Giọng đọc nhắc việc':'Chọn giọng, âm lượng, tốc độ, nghe thử',
+  'Chạy nền &amp; quyền':'Chạy khi tắt màn hình · cấp quyền thông báo, pin, báo thức',
+  'Chạy nền & quyền':'Chạy khi tắt màn hình · cấp quyền thông báo, pin, báo thức',
+  'Giờ ước lượng cho mỗi phân loại':'Đặt số giờ muốn dành cho từng nhóm mỗi ngày',
+  'Khoá app (ghim màn hình)':'Ghim màn hình, mở khoá bằng mật khẩu',
+  'Sao lưu & khôi phục':'Lưu dữ liệu ra file và nạp lại',
+  'Câu thông báo mặc định':'20 câu app đọc — sửa được, tự lưu',
+  'Nhật ký chạy & bắt lỗi':'Xem lỗi khi chạy, lưu ra file'};
+function makeAccordions(){
+  let open={}; try{open=JSON.parse(localStorage.getItem('nhipngay.acc')||'{}');}catch(_){}
+  document.querySelectorAll('#pane-set .vsec').forEach((sec,idx)=>{
+    if(sec.dataset.acc) return;
+    const h=sec.querySelector('h3'); if(!h) return;
+    sec.dataset.acc=String(idx);
+    const title=h.textContent.trim();
+    const body=document.createElement('div'); body.className='vbody';
+    let n=h.nextSibling;
+    while(n){ const nx=n.nextSibling; body.appendChild(n); n=nx; }
+    sec.appendChild(body);
+    h.innerHTML='<span class="ti">'+esc(title)+(ACCSUB[title]?'<small>'+esc(ACCSUB[title])+'</small>':'')+'</span><i class="chev">▾</i>';
+    sec.classList.toggle('open',!!open[idx]);
+    h.addEventListener('click',()=>{
+      const o=!sec.classList.contains('open');
+      sec.classList.toggle('open',o);
+      open[idx]=o; try{localStorage.setItem('nhipngay.acc',JSON.stringify(open));}catch(_){}
+    });
+  });
+}
 function paintGoals(){
   const cats=catsByQ(), items=visible(), act={};
   items.forEach(i=>{act[i.k]=(act[i.k]||0)+Number(i.m);});
@@ -2578,7 +2616,7 @@ addEventListener('visibilitychange',()=>{ if(!document.hidden){ if(run) step(); 
 function start(d){
   if(d&&Array.isArray(d.items)) state={...state,...d,voice:{...state.voice,...(d.voice||{})}};
   seedHistory();
-  render();paintVoice();paintGoals();paintMsgs();paintLog();
+  render();paintVoice();paintGoals();paintMsgs();paintLog();makeAccordions();
   LOG('INFO','Mở app · '+visible().length+' thẻ hôm nay · giọng '+(state.voice.on?state.voice.engine:'tắt')
     +' · native '+(BR?'CÓ':'KHÔNG')+' · TTS native '+(BR&&BR.speak?'CÓ':'KHÔNG'));
   if(BR&&BR.path){try{document.getElementById('lgPath').textContent='File nhật ký: '+BR.path();}catch(_){}}
