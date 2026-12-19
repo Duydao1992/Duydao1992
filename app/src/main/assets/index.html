@@ -1445,7 +1445,7 @@ function edgeSpeak(text){
   return new Promise(async(resolve,reject)=>{
     let ws,done=false;
     const fail=e=>{if(done)return;done=true;try{ws&&ws.close();}catch(_){}reject(e);};
-    const timer=setTimeout(()=>fail(new Error('Timeout')),5000);
+    const timer=setTimeout(()=>fail(new Error('Timeout')),1200);  /* chờ lâu thì câu nhắc trôi mất */
     try{
       const gec=await gecToken();
       ws=new WebSocket('wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken='
@@ -1496,12 +1496,15 @@ function webSpeak(text){
 }
 const fill=(tpl,v)=>String(tpl).replace(/\{(\w+)\}/g,(m,k)=>v&&v[k]!=null?v[k]:'');
 async function speakOut(txt){
+  /* Edge hỏng thì nhớ luôn, khỏi mỗi câu lại chờ mạng rồi mới nhảy sang giọng máy */
+  const V=state.voice;
+  if(V.edgeOffAt && Date.now()-V.edgeOffAt < 3600000) edgeOff=true;
   if(state.voice.engine==='edge'&&!edgeOff){
     try{ await edgeSpeak(txt); edgeFails=0; setVStat('Giọng Edge đang đọc ('+state.voice.edgeVoice+')'); return; }
     catch(e){
       const m=(e&&e.message)||e; edgeFails++;
-      if(edgeFails>=2){ edgeOff=true;
-        setVStat('Edge hỏng 2 lần liên tiếp → tạm dùng giọng máy cho tới khi bạn bấm Nghe thử.');
+      if(edgeFails>=2){ edgeOff=true; V.edgeOffAt=Date.now(); save();
+        setVStat('Edge hỏng 2 lần liên tiếp → dùng giọng máy. Sẽ tự thử lại Edge sau 1 giờ, hoặc bấm Nghe thử.');
         LOG('WARN','Edge lỗi 2 lần ('+m+') → tắt tạm Edge, dùng giọng máy để khỏi trễ 5 giây mỗi câu');
       } else { setVStat('Edge lỗi ('+m+') → giọng máy'); LOG('WARN','Edge lỗi ('+m+') → chuyển giọng máy'); }
     }
@@ -1892,9 +1895,12 @@ function pushPlan(){
     if(run&&!run.paused){
       let acc=Date.now()+segLeft()*1000;
       const i=state.items.find(x=>x.id===run.id)||{t:''};
+      let lam=run.worked;        /* phải CỘNG DỒN theo từng đoạn: mốc nằm ở tương lai,
+                                    dùng số phút của hiện tại thì nền đọc "đã làm 0 phút" */
       for(let j=run.idx+1;j<run.segs.length;j++){
-        const s=run.segs[j];
-        ev.push({at:acc,title:i.t,text:s[0]==='b'?fill(M(s[1]>=POM.lb?'breakLong':'breakShort'),{phut:run.worked,nghi:s[1]}):fill(M('breakEnd'),{ten:i.t})});
+        const s=run.segs[j], truoc=run.segs[j-1];
+        if(truoc&&truoc[0]==='w') lam+=truoc[1];
+        ev.push({at:acc,title:i.t,text:s[0]==='b'?fill(M(s[1]>=POM.lb?'breakLong':'breakShort'),{phut:lam,nghi:s[1]}):fill(M('breakEnd'),{ten:i.t})});
         acc+=s[1]*60000;
       }
       ev.push({at:acc,title:i.t,text:fill(M('done'),{ten:i.t,nghi:GAP,tiep:(nextAfter(run.id)||{i:{t:'nghỉ'}}).i.t})});
@@ -2952,7 +2958,7 @@ function fillDevVoices(){
 if('speechSynthesis' in window) speechSynthesis.onvoiceschanged=fillDevVoices;
 document.getElementById('vOn').addEventListener('click',()=>{state.voice.on=!state.voice.on;paintVoice();save();LOG('INFO','Giọng đọc: '+(state.voice.on?'BẬT':'TẮT'));});
 document.getElementById('bgOn').addEventListener('click',()=>{state.voice.bg=!state.voice.bg;paintVoice();save();pushPlan();LOG('INFO','Chạy nền: '+(state.voice.bg?'BẬT':'TẮT'));});
-document.getElementById('vEdge').addEventListener('click',()=>{state.voice.engine='edge';edgeFails=0;edgeOff=false;paintVoice();save();});
+document.getElementById('vEdge').addEventListener('click',()=>{state.voice.engine='edge';edgeFails=0;edgeOff=false;state.voice.edgeOffAt=0;paintVoice();save();});
 document.getElementById('vDev').addEventListener('click',()=>{state.voice.engine='device';paintVoice();save();});
 document.getElementById('vEdgeVoice').addEventListener('change',e=>{state.voice.edgeVoice=e.target.value;save();});
 document.getElementById('vDevVoice').addEventListener('change',e=>{state.voice.devVoice=e.target.value;save();});
@@ -2965,7 +2971,7 @@ document.getElementById('vRate').addEventListener('input',e=>{
   state.voice.rate=Number(e.target.value)/100;
   document.getElementById('vRateN').textContent=state.voice.rate.toFixed(1)+'×';save();});
 document.getElementById('vTest').addEventListener('click',()=>{
-  edgeFails=0; edgeOff=false; setVStat('Đang thử…');
+  edgeFails=0; edgeOff=false; state.voice.edgeOffAt=0; setVStat('Đang thử…');
   speak('start',{ten:'Thiền buổi sáng',gio:'45 phút'});});
 
 function perm(fn,name){
