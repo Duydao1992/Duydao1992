@@ -1188,7 +1188,8 @@ function schedule(items){
     let st,en, m=mOf(i), p1=null, laKhoa=false;
     if(run&&run.id===i.id){                 /* thẻ đang chạy: bắt đầu từ bây giờ, còn bao nhiêu tính bấy nhiêu */
       st=Math.round(N); m=Math.max(1,Math.round(remainSec()/60));
-      { const k=used.findIndex(b=>b.id===i.id); if(k>=0) used.splice(k,1); }  /* bỏ chỗ giữ tạm */
+      /* gỡ HẾT khối mang mã thẻ này (thẻ vừa khoá giờ vừa đang chạy có 2 khối) — nếu không nó tự đụng chính mình */
+      for(let k=used.length-1;k>=0;k--) if(used[k].id===i.id) used.splice(k,1);
       const conf=used.filter(b=>st<b.e+GAP&&st+m>b.s-GAP);   /* kể cả 5 phút nghỉ hai bên */
       if(conf.length){
         const first=conf.reduce((a,b)=>b.s<a.s?b:a);
