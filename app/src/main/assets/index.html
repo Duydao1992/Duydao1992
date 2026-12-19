@@ -1898,10 +1898,14 @@ function pushPlan(){
         acc+=s[1]*60000;
       }
       ev.push({at:acc,title:i.t,text:fill(M('done'),{ten:i.t,nghi:GAP,tiep:(nextAfter(run.id)||{i:{t:'nghỉ'}}).i.t})});
-    }else{
+    }
+    /* mốc "tới giờ" của các thẻ phía sau LUÔN được gửi, kể cả khi đang chạy một thẻ khác —
+       nếu không, đang chạy mà chuyển sang app khác thì không còn gì để báo */
+    {
       const base=dayStartMs();
       for(const r of schedule(visible())){
-        if(r.status) continue;
+        if(r.status||r.part===2) continue;
+        if(run&&run.id===r.i.id) continue;
         const at=base+Math.round(r.st)*60000;
         if(at>Date.now()) ev.push({at,title:'Tới giờ: '+r.i.t,text:fill(M('due'),{ten:r.i.t,luc:HM(r.st),gio:durVi(Number(r.i.m))})});
       }
@@ -1916,9 +1920,10 @@ function pushPlan(){
       }
     }
     ev.sort((a,b)=>a.at-b.at);
-    BR.plan(JSON.stringify(ev.slice(0,60)),
-      run?((state.items.find(x=>x.id===run.id)||{t:''}).t):'',
-      !!state.voice.bg);
+    const V=state.voice||{}, js=JSON.stringify(ev.slice(0,60));
+    const ten=run?((state.items.find(x=>x.id===run.id)||{t:''}).t):'';
+    if(BR.plan2) BR.plan2(js,ten,!!V.bg,Number(V.vol)||0.9,Number(V.rate)||1,V.devVoice||'');
+    else BR.plan(js,ten,!!V.bg);
   }catch(e){ LOG('ERROR','Gửi lịch nền lỗi: '+(e.message||e)); }
 }
 

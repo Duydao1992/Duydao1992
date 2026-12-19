@@ -78,7 +78,9 @@ public class QuestService extends Service {
             voice = it.getStringExtra("voice");
             if (voice == null) voice = "";
             parse(it.getStringExtra("events"));
-            scheduleAlarms();                 /* báo thức cấp hệ thống: kêu cả khi tắt màn hình */
+            int dat = scheduleAlarms();       /* báo thức cấp hệ thống: kêu cả khi tắt màn hình */
+            MainActivity.log(this, "[" + gio() + "] NỀN   Nhận " + events.size()
+                    + " mốc · đặt " + dat + " báo thức hệ thống" + (canExact() ? "" : " (CHƯA có quyền báo thức chính xác)"));
             updateOngoing();
         }
         return START_STICKY;
@@ -100,9 +102,18 @@ public class QuestService extends Service {
     }
 
     /** Đặt báo thức chính xác cho từng mốc — không phụ thuộc vòng lặp, chạy được trong Doze. */
-    private void scheduleAlarms() {
+    private boolean canExact() {
+        try {
+            if (Build.VERSION.SDK_INT < 31) return true;
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            return am != null && am.canScheduleExactAlarms();
+        } catch (Throwable t) { return true; }
+    }
+
+    private int scheduleAlarms() {
+        int dat = 0;
         AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-        if (am == null) return;
+        if (am == null) return 0;
         for (int i = 0; i < MAX_ALARM; i++) {
             PendingIntent old = alarmPi(i, false);
             if (old != null) { try { am.cancel(old); old.cancel(); } catch (Throwable ignored) { } }
@@ -119,10 +130,12 @@ public class QuestService extends Service {
                     am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, e.at, pi);
                 else
                     am.setExact(AlarmManager.RTC_WAKEUP, e.at, pi);
+                dat++;
             } catch (SecurityException se) {                 /* chưa cho quyền báo thức chính xác */
-                try { am.set(AlarmManager.RTC_WAKEUP, e.at, pi); } catch (Throwable ignored) { }
+                try { am.set(AlarmManager.RTC_WAKEUP, e.at, pi); dat++; } catch (Throwable ignored) { }
             } catch (Throwable ignored) { }
         }
+        return dat;
     }
 
     private PendingIntent alarmPi(int idx, boolean create) {
@@ -142,9 +155,23 @@ public class QuestService extends Service {
         Ev e = events.get(idx);
         if (e.fired) return;
         e.fired = true;
-        Speaker.say(e.text, vol, rate, voice);
+        boolean doc = Speaker.say(e.text, vol, rate, voice);
+        if (!doc && h != null) {                 /* bộ đọc chưa sẵn sàng: thử lại vài lần */
+            final String tx = e.text;
+            for (int k = 1; k <= 3; k++) h.postDelayed(new Runnable() {
+                @Override public void run() { Speaker.say(tx, vol, rate, voice); }
+            }, k * 1500L);
+        }
+        MainActivity.log(this, "[" + gio() + "] NỀN   Tới mốc \"" + e.title + "\" · đọc: "
+                + (doc ? "CÓ" : "KHÔNG (bộ đọc chưa sẵn sàng)") + " · loa báo thức "
+                + Speaker.alarmVolPct() + "%");
         alert(e.title == null ? "Nhịp Ngày" : e.title, e.text);
         updateOngoing();
+    }
+
+    private static String gio() {
+        return new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+                .format(new java.util.Date());
     }
 
     private void channels() {

@@ -48,10 +48,20 @@ public class MainActivity extends AppCompatActivity {
     private byte[] pendingBytes;
 
     /* ---------------- nhật ký ---------------- */
-    private File logFile() {
-        File dir = getExternalFilesDir(null);
-        if (dir == null) dir = getFilesDir();
+    private File logFile() { return logFile(this); }
+    /** Dùng chung cho Service: ghi cùng một file nhật ký. */
+    static File logFile(Context c) {
+        File dir = c.getExternalFilesDir(null);
+        if (dir == null) dir = c.getFilesDir();
         return new File(dir, "nhatky-nhipngay.txt");
+    }
+    static synchronized void log(Context c, String line) {
+        try {
+            File f = logFile(c);
+            FileOutputStream out = new FileOutputStream(f, true);
+            out.write((line + "\n").getBytes(Charset.forName("UTF-8")));
+            out.close();
+        } catch (Throwable ignored) { }
     }
 
     private synchronized void writeLog(String line) {
@@ -143,6 +153,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface public boolean speak(String text, double vol, double rate, String voice) {
+            ttsVol = (float) vol; ttsRate = (float) rate; ttsVoice = voice == null ? "" : voice;
             return Speaker.say(text, (float) vol, (float) rate, voice);
         }
         @JavascriptInterface public String voices() { return Speaker.voicesJson(); }
@@ -160,6 +171,14 @@ public class MainActivity extends AppCompatActivity {
                     + q(title) + ",\"text\":" + q(body) + "}]");
             it.putExtra("title", title);
             startSvc(it);
+        }
+
+        @JavascriptInterface public void plan2(String eventsJson, String title, boolean bg,
+                                               double vol, double rate, String voice) {
+            ttsVol = (float) (vol > 0 ? vol : 0.9);
+            ttsRate = (float) (rate > 0 ? rate : 1);
+            ttsVoice = voice == null ? "" : voice;
+            plan(eventsJson, title, bg);
         }
 
         @JavascriptInterface public void plan(String eventsJson, String title, boolean bg) {
