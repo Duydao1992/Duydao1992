@@ -971,8 +971,11 @@ const KEY='nhipngay.v4', LOGKEY='nhipngay.log';
 var DAYSTART=300;                                   /* phút của giờ "Bắt đầu", cập nhật sau khi nạp dữ liệu */
 const logicalNow=()=>new Date(Date.now()-DAYSTART*60000);   /* ngày của app bắt đầu từ giờ bạn đặt */
 const dayStartMs=()=>{const d=logicalNow();d.setHours(0,0,0,0);return d.getTime()+DAYSTART*60000;};
+/* NGÀY ĐỂ GỌI TÊN: lịch vắt qua nửa đêm (bắt đầu từ 12:00 trở đi) thì lấy ngày hôm sau,
+   vì phần lớn thời gian của ngày logic nằm ở hôm sau. Giờ bắt đầu thật vẫn do dayStartMs giữ. */
+const ngayGoiTen=()=>{const d=logicalNow(); if(DAYSTART>=720) d.setDate(d.getDate()+1); return d;};
 const d10=()=>{const d=logicalNow();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
-let todayDow=logicalNow().getDay();
+let todayDow=ngayGoiTen().getDay();
 const POM={w:25,b:5,lb:15,every:4};
 const GAP=5;                       /* nghỉ 5 phút giữa các thẻ */
 const PLANAFTER='16:00';           /* thẻ Lên Lịch chỉ được nằm sau giờ này */
@@ -1036,7 +1039,7 @@ if(!state.hist||Array.isArray(state.hist)) state.hist={};
 if(state.st&&state.st.d&&state.st.map&&!state.hist[state.st.d]) state.hist[state.st.d]=state.st.map;  /* chuyển từ bản cũ */
 delete state.st;
 DAYSTART=(()=>{const[h,m]=String(state.start||'05:00').split(':').map(Number);return (h||0)*60+(m||0);})();
-todayDow=logicalNow().getDay();
+todayDow=ngayGoiTen().getDay();
 for(const k of ['rec','fired']) if(!state[k]||state[k].d!==d10()) state[k]=(k==='fired')?{d:d10(),ids:[]}:{d:d10(),map:{}};
 
 const pad=n=>String(n).padStart(2,'0');
@@ -1147,7 +1150,7 @@ function showsOn(i,d){
   if(out.length!==state.items.length){ state.items=out; }
 })();
 const tmrDow=()=>(todayDow+1)%7;
-const tmrKey=()=>{const d=logicalNow();d.setDate(d.getDate()+1);
+const tmrKey=()=>{const d=ngayGoiTen();d.setDate(d.getDate()+1);
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const isPlanCard=i=>!!(i&&i.plan);
 const onDay=d=>state.items.filter(i=>showsOn(i,d));
@@ -1804,7 +1807,7 @@ function togglePause(){
 
 /* ---- đồng hồ: tới giờ thì thông báo + đọc ---- */
 function clockWatch(){
-  DAYSTART=startMin(); todayDow=logicalNow().getDay();
+  DAYSTART=startMin(); todayDow=ngayGoiTen().getDay();
   applyPending();
   if(state.rec.d!==d10()){ state.rec={d:d10(),map:{}}; state.fired={d:d10(),ids:[]}; save(); }
   const N=nowMin();
@@ -2028,7 +2031,7 @@ function detForDow(i,dow){ const d=i&&i.det; if(!d) return '';
 function openPlan(id){
   planCardId=id||null;
   const P=pendOf(), dw=tmrDow();
-  const d=logicalNow(); d.setDate(d.getDate()+1);
+  const d=ngayGoiTen(); d.setDate(d.getDate()+1);
   document.getElementById('pDay').textContent=DOW[dw];
   document.getElementById('pSub').textContent=d.toLocaleDateString('vi-VN')+' · ngày bắt đầu '+state.start;
   renderPlanList();
@@ -2388,8 +2391,8 @@ function renderStat(){
     +`<div class="shead">Thời gian theo phân loại</div>${chtml||'<div class="snote">Chưa có thẻ nào hôm nay.</div>'}`;
 }
 function render(){
-  DAYSTART=startMin(); todayDow=logicalNow().getDay();
-  document.getElementById('dateLine').textContent=DOW[todayDow]+', '+logicalNow().toLocaleDateString('vi-VN');
+  DAYSTART=startMin(); todayDow=ngayGoiTen().getDay();
+  document.getElementById('dateLine').textContent=DOW[todayDow]+', '+ngayGoiTen().toLocaleDateString('vi-VN');
   document.getElementById('startTime').value=state.start;
   renderCounter();renderWheel();renderQuest();renderList();renderHabit();renderWeek();renderStat();renderDharma();save();
 }
@@ -2684,7 +2687,7 @@ document.getElementById('fSave').addEventListener('click',()=>{
 document.getElementById('startTime').addEventListener('change',e=>{
   const oldDow=todayDow;
   state.start=e.target.value||'05:00';
-  DAYSTART=startMin(); todayDow=logicalNow().getDay();
+  DAYSTART=startMin(); todayDow=ngayGoiTen().getDay();
   for(const k of ['rec','fired']) if(state[k].d!==d10()) state[k]=(k==='fired')?{d:d10(),ids:[]}:{d:d10(),map:{}};
   makeDharmaPlan(); render(); pushPlan();
   LOG('INFO','Đổi giờ Bắt đầu ngày → '+state.start+'; ngày của app chạy từ '+state.start+' hôm nay tới '+hm(DAYSTART-1)+' hôm sau');
