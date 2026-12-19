@@ -1172,8 +1172,8 @@ function schedule(items){
   const N=nowMin();
 
   /* 1. giờ theo kế hoạch gốc — chạy lại được sau khi tạm gác bớt việc */
-  const MINPART=1;                  /* cắt SÁT KHE: còn bao nhiêu phút trống thì lấp bấy nhiêu */
-  const MINTAIL=1;
+  const MINPART=GAP;                /* cắt sát khe, nhưng mảnh nhỏ hơn 5 phút thì vô dụng */
+  const MINTAIL=GAP;
   const trim={};
   const mOf=i=>Math.max(1,(Number(i.m)||0)-(trim[i.id]||0));
   const buildPlan=(skip)=>{
@@ -1207,7 +1207,8 @@ function schedule(items){
       }
       en=st+m; used.push({s:st,e:en,id:i.id});
     }
-    else if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; laKhoa=true; }
+    else if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; laKhoa=true;
+    }
     else {
       st=t; if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER));
       let g=0;                       /* né thẻ cố định lẫn thẻ đã xếp; khe vừa thì cắt đôi */
@@ -1223,7 +1224,9 @@ function schedule(items){
         }
         st=last.e+GAP;
       }
-      en=st+m; used.push({s:st,e:en,id:i.id});
+      en=st+m;
+      /* thẻ đã ✓/✗ thì phần 2 không còn việc để làm -> KHÔNG giữ chỗ (dòng đó cũng không được vẽ) */
+      if(!(p1&&stOf(i.id))) used.push({s:st,e:en,id:i.id});
       /* con trỏ LUÔN tiến sau thẻ vừa xếp, nếu không thẻ kế sẽ bắt đầu trùng chỗ thẻ trước rồi bị văng đi.
          Khe trống phía trước đã có luật cắt sát khe lo. */
       t=Math.max(t,(p1?p1.e:en)+GAP);
