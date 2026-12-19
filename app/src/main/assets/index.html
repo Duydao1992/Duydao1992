@@ -1210,7 +1210,6 @@ function schedule(items){
     else if(i.fx){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; laKhoa=true; }
     else {
       st=t; if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER));
-      const from0=t;                 /* nhớ chỗ đang rảnh, để việc ngắn phía sau còn lấp vào */
       let g=0;                       /* né thẻ cố định lẫn thẻ đã xếp; khe vừa thì cắt đôi */
       while(g++<200){
         const conf=used.filter(b=>b.id!==i.id&&st<b.e+GAP&&st+Math.max(m,1)>b.s-GAP);
@@ -1225,8 +1224,9 @@ function schedule(items){
         st=last.e+GAP;
       }
       en=st+m; used.push({s:st,e:en,id:i.id});
-      /* xếp liền mạch thì dời con trỏ; bị nhảy xa thì GIỮ NGUYÊN để việc ngắn phía sau lấp khe */
-      if(p1) t=p1.e+GAP; else if(st<=from0+0.5) t=en+GAP;
+      /* con trỏ LUÔN tiến sau thẻ vừa xếp, nếu không thẻ kế sẽ bắt đầu trùng chỗ thẻ trước rồi bị văng đi.
+         Khe trống phía trước đã có luật cắt sát khe lo. */
+      t=Math.max(t,(p1?p1.e:en)+GAP);
       plan[i.id]=p1?{st:p1.s,en:p1.e}:{st,en};
       if(p1) part2[i.id]={st,en};
       continue;
