@@ -1428,6 +1428,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
+const APPVER='16.2';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
 async function gecToken(){
@@ -1926,10 +1927,14 @@ function pushPlan(){
       }
     }
     ev.sort((a,b)=>a.at-b.at);
-    const V=state.voice||{}, js=JSON.stringify(ev.slice(0,60));
+    const V=state.voice||{}, gui=ev.slice(0,60), js=JSON.stringify(gui);
     const ten=run?((state.items.find(x=>x.id===run.id)||{t:''}).t):'';
     if(BR.plan2) BR.plan2(js,ten,!!V.bg,Number(V.vol)||0.9,Number(V.rate)||1,V.devVoice||'');
     else BR.plan(js,ten,!!V.bg);
+    const moc=gui[0];
+    LOG('INFO','Gửi nền '+gui.length+' mốc'+(moc?(' · gần nhất '+new Date(moc.at).toLocaleTimeString('vi-VN')
+      +' “'+String(moc.title||'').slice(0,28)+'”'):' (không có mốc nào)')
+      +' · chạy nền '+(V.bg?'BẬT':'TẮT')+' · '+(BR.plan2?'plan2':'plan cũ'));
   }catch(e){ LOG('ERROR','Gửi lịch nền lỗi: '+(e.message||e)); }
 }
 
@@ -2620,6 +2625,9 @@ document.addEventListener('visibilitychange',()=>{
   else { try{ clockWatch(); pushPlan(); }catch(e){} }
 });
 window.addEventListener('pagehide',()=>{ try{ pushPlan(); }catch(e){} });
+/* một số máy Android không bắn visibilitychange khi đổi app -> bắt thêm blur và gửi lại định kỳ */
+window.addEventListener('blur',()=>{ try{ pushPlan(); }catch(e){} });
+setInterval(()=>{ try{ pushPlan(); }catch(e){} },300000);
 document.getElementById('autoPBtn').addEventListener('click',()=>{
   state.autoP=(state.autoP===false); save(); render();
   toast(state.autoP?'App sẽ tự sắp lại theo mức ưu tiên.':'Giữ đúng thứ tự anh kéo. Thẻ giờ cố định vẫn neo đúng giờ.');});
@@ -3300,8 +3308,9 @@ function start(d){
   if(d&&Array.isArray(d.items)) state={...state,...d,voice:{...state.voice,...(d.voice||{})}};
   seedHistory(); applyPending(); dropDupes(); stampCreated();
   render();paintVoice();paintGoals();paintMsgs();paintLog();makeAccordions();
-  LOG('INFO','Mở app · '+visible().length+' thẻ hôm nay · giọng '+(state.voice.on?state.voice.engine:'tắt')
-    +' · native '+(BR?'CÓ':'KHÔNG')+' · TTS native '+(BR&&BR.speak?'CÓ':'KHÔNG'));
+  LOG('INFO','Mở app bản '+APPVER+' · '+visible().length+' thẻ hôm nay · giọng '+(state.voice.on?state.voice.engine:'tắt')
+    +' · native '+(BR?'CÓ':'KHÔNG')+' · TTS native '+(BR&&BR.speak?'CÓ':'KHÔNG')
+    +' · gửi lịch nền '+(BR&&BR.plan2?'plan2 (mới)':(BR&&BR.plan?'plan (cũ)':'KHÔNG CÓ')));
   if(BR&&BR.path){try{document.getElementById('lgPath').textContent='File nhật ký: '+BR.path();}catch(_){}}
   else document.getElementById('lgPath').textContent='Bản web: nhật ký lưu trong máy, bấm Chép để lấy ra.';
   clockWatch(); autoArchive();

@@ -249,6 +249,7 @@ public class QuestService extends Service {
     }
 
     @Override public void onDestroy() {
+        MainActivity.log(this, "[" + gio() + "] NỀN   Dịch vụ nhắc việc BỊ DỪNG (máy thu hồi hoặc bị tắt)");
         if (h != null) { h.removeCallbacksAndMessages(null); h = null; }
         try { if (lock != null && lock.isHeld()) lock.release(); } catch (Throwable ignored) { }
         super.onDestroy();
