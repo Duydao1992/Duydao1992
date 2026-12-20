@@ -1085,11 +1085,20 @@ addEventListener('unhandledrejection',ev=>{const r=ev.reason;LOG('ERROR','Promis
 (function(){const ce=console.error,cw=console.warn;
   console.error=function(){try{LOG('ERROR',[...arguments].join(' '));}catch(_){}ce.apply(console,arguments);};
   console.warn=function(){try{LOG('WARN',[...arguments].join(' '));}catch(_){}cw.apply(console,arguments);};})();
+function logHeader(){
+  return 'NHẬT KÝ NHỊP NGÀY — '+new Date().toLocaleString('vi-VN')+'\n'+'Bản app: '+APPVER+'\n'
+    +'Thiết bị: '+navigator.userAgent+'\n'
+    +'Cầu nối native: '+(BR?'CÓ':'KHÔNG')+'\n------------------------------------------------\n';
+}
 function logText(){
-  return 'NHẬT KÝ NHỊP NGÀY — '+new Date().toLocaleString('vi-VN')+'\n'+'Thiết bị: '+navigator.userAgent+'\n'
-    +'Cầu nối native: '+(BR?'CÓ':'KHÔNG')+'\n------------------------------------------------\n'
-    +logs.map(e=>'['+e.t+'] '+e.l.padEnd(5)+'  '+e.m).join('\n')
-    +(()=>{ try{ const n=BR&&BR.readLog?BR.readLog():''; 
+  return logHeader()
+    /* Nguồn CHÍNH là file native: nó ghi liên tục, không phụ thuộc bộ nhớ trình duyệt.
+       Mảng trong bộ nhớ chỉ dùng khi không có cầu nối. */
+    +(()=>{ try{ const t=BR&&BR.readLogAll?BR.readLogAll():'';
+             if(t&&t.trim()) return t; }catch(_){}
+            return logs.map(e=>'['+e.t+'] '+e.l.padEnd(5)+'  '+e.m).join('\n'); })()
+    +(()=>{ try{ if(BR&&BR.readLogAll) return '';     /* đã có đủ ở trên rồi */
+                 const n=BR&&BR.readLog?BR.readLog():''; 
       return n?('\n\n=== PHẦN DỊCH VỤ NỀN (chạy khi ở app khác / tắt màn hình) ===\n'+n)
               :'\n\n=== PHẦN DỊCH VỤ NỀN: KHÔNG CÓ DÒNG NÀO — dịch vụ nền không chạy ==='; }
       catch(e){ return '\n\n=== PHẦN DỊCH VỤ NỀN: không đọc được ==='; } })();
@@ -1487,7 +1496,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='17.6';
+const APPVER='17.7';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
@@ -3238,6 +3247,13 @@ document.getElementById('lgCopy').addEventListener('click',async()=>{
   catch(e){el.textContent='Không chép được: '+(e.message||e);}});
 document.getElementById('lgSave').addEventListener('click',async()=>{
   const el=document.getElementById('lgPath');
+  /* Chép THẲNG file native sang file mới, không đẩy cả chuỗi qua cầu nối JS —
+     đẩy chuỗi lớn chính là chỗ làm bản xuất bị cắt cụt giữa chừng. */
+  if(BR&&BR.saveLogCopy){
+    try{ const p=BR.saveLogCopy(logHeader());
+         el.textContent=(p&&p.indexOf('Lỗi')===0)?p:('Đã lưu đầy đủ: '+p); }
+    catch(e){ el.textContent='Lưu lỗi: '+(e.message||e); }
+    return;}
   if(BR&&BR.saveAs){try{BR.saveAs(logText(),'nhatky-nhipngay.txt','text/plain');el.textContent='Đang mở chỗ chọn nơi lưu…';}catch(e){el.textContent='Lưu lỗi: '+(e.message||e);}return;}
   if(BR&&BR.save){try{el.textContent='Đã lưu: '+BR.save(logText());}catch(e){el.textContent='Lưu lỗi: '+(e.message||e);}return;}
   try{await navigator.clipboard.writeText(logText());el.textContent='Bản web không ghi file — đã chép vào bộ nhớ tạm.';}

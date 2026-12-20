@@ -106,6 +106,39 @@ public class MainActivity extends AppCompatActivity {
                 return sb.toString();
             } catch (Throwable t) { return ""; }
         }
+        /** Doc TOAN BO duoi file nhat ky, khong loc. File native moi la ban luu ben vung. */
+        @JavascriptInterface public String readLogAll() {
+            try {
+                File f = logFile();
+                if (!f.exists()) return "";
+                byte[] all = new byte[(int) Math.min(f.length(), 400000L)];
+                java.io.RandomAccessFile ra = new java.io.RandomAccessFile(f, "r");
+                ra.seek(Math.max(0, f.length() - all.length));
+                ra.readFully(all); ra.close();
+                return new String(all, Charset.forName("UTF-8"));
+            } catch (Throwable t) { return ""; }
+        }
+        /** Chep thang file nhat ky ra file moi, KHONG day chuoi lon qua cau noi JS
+         *  (day ca chuoi qua cau noi la cho bi cat cut truoc day). */
+        @JavascriptInterface public String saveLogCopy(String header) {
+            try {
+                File src = logFile();
+                String n = "nhatky-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
+                File dir = getExternalFilesDir(null);
+                if (dir == null) dir = getFilesDir();
+                File out = new File(dir, n);
+                FileOutputStream os = new FileOutputStream(out);
+                if (header != null) os.write(header.getBytes(Charset.forName("UTF-8")));
+                if (src.exists()) {
+                    java.io.FileInputStream is = new java.io.FileInputStream(src);
+                    byte[] buf = new byte[8192]; int k;
+                    while ((k = is.read(buf)) > 0) os.write(buf, 0, k);
+                    is.close();
+                }
+                os.close();
+                return out.getAbsolutePath();
+            } catch (Throwable t) { return "Lỗi: " + t.getMessage(); }
+        }
         @JavascriptInterface public void clear() {
             try { new FileOutputStream(logFile(), false).close(); } catch (Throwable ignored) { }
         }
