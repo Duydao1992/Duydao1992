@@ -1185,6 +1185,19 @@ function schedule(items){
   const mOf=i=>Math.max(1,(Number(i.m)||0)-(trim[i.id]||0));
   const buildPlan=(skip)=>{
   let t=0; const plan={}, part2={}, rutKhe={};   /* rutKhe: số phút rút cho vừa khe (hạng 2,3,4) */
+  /* khe trống sớm nhất trong ngày còn đủ chỗ cho m phút — không xếp vào quá khứ */
+  const timKhe=(m,id)=>{
+    const som=Math.max(0,Math.round(N)), cand=[som];
+    for(const b of used) if(b.id!==id) cand.push(b.e+GAP);
+    cand.sort((a,b)=>a-b);
+    for(const st of cand){
+      if(st<som) continue;
+      if(st+m>1440) break;
+      if(used.some(b=>b.id!==id&&st<b.e+GAP&&st+m>b.s-GAP)) continue;
+      return st;
+    }
+    return -1;
+  };
   const used=items.filter(i=>i.fx&&!isPlanCard(i)&&!skip.has(i.id))
     .map(i=>({s:offOf(i.fx),e:offOf(i.fx)+mOf(i),id:i.id}));
   /* giữ chỗ cho thẻ ĐANG CHẠY ngay từ đầu, để thẻ đứng trước nó trong danh sách còn biết mà tránh */
@@ -1237,6 +1250,11 @@ function schedule(items){
         st=last.e+GAP;
       }
       en=st+m;
+      /* xếp lố 24h mà trong ngày vẫn còn khe trống -> LÙI VÀO KHE, hơn là bị gác hẳn */
+      if(en>1440&&!p1&&!stOf(i.id)&&!isPlanCard(i)){
+        const k=timKhe(m,i.id);
+        if(k>=0){ st=k; en=st+m; }
+      }
       /* thẻ đã ✓/✗ thì phần 2 không còn việc để làm -> KHÔNG giữ chỗ (dòng đó cũng không được vẽ) */
       if(!(p1&&stOf(i.id))) used.push({s:st,e:en,id:i.id});
       /* con trỏ LUÔN tiến sau thẻ vừa xếp, nếu không thẻ kế sẽ bắt đầu trùng chỗ thẻ trước rồi bị văng đi.
@@ -1438,7 +1456,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='16.8';
+const APPVER='16.9';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
@@ -2245,10 +2263,13 @@ function renderList(){
     const {i,st,en,late,status,miss,clash,part,parts,pmin,drop:dropped,trim:cut}=r, c=CATof(i.k), isRun=run&&run.id===i.id, fin=!!status;
     const hot=!fin&&!isRun&&i.fx&&N>=offOf(i.fx)-1&&N<offOf(i.fx)+Math.max(5,Number(i.m));
     const g=Math.round(r.gap||0);
-    const u=g-2*GAP;                /* phút THẬT SỰ xếp được: trừ nghỉ trước và nghỉ sau */
+    /* khe chỉ tính TỪ BÂY GIỜ: phần đã trôi qua không xếp được nữa */
+    const batDau=Math.max(st-g,nowMin());
+    const u=Math.round(st-batDau-2*GAP);   /* phút THẬT SỰ xếp được: trừ nghỉ trước và nghỉ sau */
     const restRow=idx===0?'' : (g<=0 ? ''
-      : u<1 ? `<div class="rest">· nghỉ ${g} phút ·</div>`
+      : g<=2*GAP ? `<div class="rest">· nghỉ ${g} phút ·</div>`
       : st<=nowMin()+1 ? `<div class="rest">· trống ${dur(g)} đã trôi qua ·</div>`
+      : u<1 ? `<div class="rest">· trống ${dur(g)} · còn lại không đủ để xếp ·</div>`
       : `<div class="freegap"><span>⌛</span> Xếp thêm được <b>${dur(u)}</b> vào đây</div>`);
     let pom='<div class="pom"></div>';
     const segs=segsOf(i);
