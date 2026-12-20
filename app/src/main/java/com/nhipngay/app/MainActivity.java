@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import android.app.AlarmManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -210,6 +211,16 @@ public class MainActivity extends AppCompatActivity {
             it.putExtra("vol", ttsVol); it.putExtra("rate", ttsRate); it.putExtra("voice", ttsVoice);
             it.putExtra("vis", appOnTop);     /* app đang hiện -> nền không đọc, tránh đọc 2 lần */
             startSvc(it);
+        }
+
+        /* App khoa doc. Rieng tab Theo doi tuan duoc xoay ngang de xem bang rong. */
+        @JavascriptInterface public void orient(final boolean doc) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { setRequestedOrientation(doc
+                        ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        : ActivityInfo.SCREEN_ORIENTATION_FULL_USER); }
+                catch (Throwable t) { writeLog("[orient] loi: " + t); }
+            }});
         }
 
         @JavascriptInterface public void keepAwake(final boolean on) {

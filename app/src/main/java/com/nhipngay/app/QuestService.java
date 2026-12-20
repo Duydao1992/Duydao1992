@@ -31,7 +31,7 @@ public class QuestService extends Service {
     private static final int RQ_BASE = 7000;
     private static final int MAX_ALARM = 48;
 
-    static class Ev { long at; String title; String text; boolean fired; }
+    static class Ev { long at; String title; String text; boolean fired; boolean wake; }
 
     private boolean appOnTop = false;
     private final List<Ev> events = new ArrayList<>();
@@ -98,6 +98,8 @@ public class QuestService extends Service {
                 e.at = o.optLong("at");
                 e.title = o.optString("title");
                 e.text = o.optString("text");
+                /* chi moc SANG THE MOI moi duoc bat sang man hinh */
+                e.wake = o.optBoolean("w", false);
                 if (e.at > System.currentTimeMillis() - 60000) events.add(e);
             }
         } catch (Throwable ignored) { }
@@ -169,7 +171,7 @@ public class QuestService extends Service {
                 + (appOnTop ? "KHÔNG (app đang mở, lớp web đọc)"
                             : (doc ? "CÓ" : "KHÔNG (bộ đọc chưa sẵn sàng)"))
                 + " · loa báo thức " + Speaker.alarmVolPct() + "%");
-        alert(e.title == null ? "Nhịp Ngày" : e.title, e.text);
+        alert(e.title == null ? "Nhịp Ngày" : e.title, e.text, e.wake);
         updateOngoing();
     }
 
@@ -235,7 +237,7 @@ public class QuestService extends Service {
         } catch (Throwable ignored) { }
     }
 
-    private void alert(String title, String body) {
+    private void alert(String title, String body, boolean wake) {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             NotificationCompat.Builder b = new NotificationCompat.Builder(this, CH_ALERT)
@@ -244,10 +246,14 @@ public class QuestService extends Service {
                     .setContentText(body)
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                     .setAutoCancel(true)
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setCategory(NotificationCompat.CATEGORY_ALARM)
-                    .setContentIntent(open())
-                    .setFullScreenIntent(open(), true);
+                    .setContentIntent(open());
+            /* setFullScreenIntent bat sang man hinh va bung app len. Truoc day MOI moc deu dung no,
+               nen Loi Phap va bao nghi cung lam sang man. Nay chi moc sang the moi moi dung. */
+            if (wake) b.setPriority(NotificationCompat.PRIORITY_HIGH)
+                       .setCategory(NotificationCompat.CATEGORY_ALARM)
+                       .setFullScreenIntent(open(), true);
+            else      b.setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                       .setCategory(NotificationCompat.CATEGORY_REMINDER);
             if (nm != null) nm.notify((int) (System.currentTimeMillis() % 100000), b.build());
         } catch (Throwable ignored) { }
     }
