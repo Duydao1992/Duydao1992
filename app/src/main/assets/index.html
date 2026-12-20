@@ -1432,7 +1432,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='16.3';
+const APPVER='16.4';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
@@ -1857,15 +1857,18 @@ function clockWatch(){
 
   const due=schedule(visible()).slice().sort((a,b)=>(b.i.fx?1:0)-(a.i.fx?1:0));
   for(const r of due){
-    if(r.status||(state.fired.ids||[]).includes(r.i.id)) continue;
+    /* phải phân biệt phần 1 và phần 2: trước đây ghi theo mã thẻ nên phần làm bù không bao giờ được nhắc */
+    const key=r.i.id+(r.part===2?'#2':'');
+    if(r.status||(state.fired.ids||[]).includes(key)) continue;
     if(run&&run.id===r.i.id) continue;
     if(snooze[r.i.id]&&Date.now()<snooze[r.i.id]) continue;
-    const win=Math.max(2,Number(r.i.m));           /* nhắc suốt khung giờ của thẻ, kể cả thẻ không cố định */
+    const win=Math.max(2,Math.round(r.en-r.st));   /* nhắc suốt khung giờ của chính đoạn đó */
     if(N>=r.st&&N<r.st+win){
-      state.fired.ids.push(r.i.id); save();
-      LOG('INFO','⏰ Tới giờ "'+r.i.t+'" ('+HM(r.st)+')');
-      speak('due',{ten:r.i.t,luc:HM(r.st),gio:durVi(Number(r.i.m))});
-      if(BR&&BR.notify){try{BR.notify('Tới giờ: '+r.i.t,HM(r.st)+'–'+HM(r.en)+' · '+r.i.m+' phút');}catch(_){}}
+      state.fired.ids.push(key); save();
+      const p2=r.part===2, ten=p2?(r.i.t+' (phần còn lại)'):r.i.t, phut=p2?Math.round(r.en-r.st):Number(r.i.m);
+      LOG('INFO',(p2?'↳ Làm tiếp "':'⏰ Tới giờ "')+r.i.t+'" ('+HM(r.st)+(p2?', còn '+phut+' phút':'')+')');
+      speak('due',{ten,luc:HM(r.st),gio:durVi(phut)});
+      if(BR&&BR.notify){try{BR.notify((p2?'Làm tiếp: ':'Tới giờ: ')+r.i.t,HM(r.st)+'–'+HM(r.en)+' · '+phut+' phút');}catch(_){}}
       if(!run){pending=r.i.id;lastNag=Date.now();}
       break;
     }
@@ -1919,10 +1922,14 @@ function pushPlan(){
     {
       const base=dayStartMs();
       for(const r of schedule(visible())){
-        if(r.status||r.part===2) continue;
+        if(r.status) continue;
         if(run&&run.id===r.i.id) continue;
         const at=base+Math.round(r.st)*60000;
-        if(at>Date.now()) ev.push({at,title:'Tới giờ: '+r.i.t,text:fill(M('due'),{ten:r.i.t,luc:HM(r.st),gio:durVi(Number(r.i.m))})});
+        if(at<=Date.now()) continue;
+        if(r.part===2)      /* phần làm bù cũng phải được nhắc, trước đây bị bỏ qua hoàn toàn */
+          ev.push({at,title:'Làm tiếp: '+r.i.t,text:fill(M('due'),{ten:r.i.t+' (phần còn lại)',luc:HM(r.st),gio:durVi(Math.round(r.en-r.st))})});
+        else
+          ev.push({at,title:'Tới giờ: '+r.i.t,text:fill(M('due'),{ten:r.i.t,luc:HM(r.st),gio:durVi(Number(r.i.m))})});
       }
     }
     const D=state.dharma;                       /* lời pháp cũng chạy nền */
@@ -2259,7 +2266,7 @@ function renderList(){
   const d=ckCount(i.id,L.length);
   return `<button class="dbadge${d===L.length?' full':''}" data-det="${i.id}" type="button">📋 ${d}/${L.length}</button>`;})()}</div>
         ${clash?`<div class="clash">⚠ Lố ${clash.lo} phút — đè lên <b>${esc(clash.t)}</b> cố định ${esc(clash.fx)}</div>`:''}
-        <div class="foot">${part===2?'':pom}${isRun||fin||part===2?'':`<button class="go" data-go="${i.id}" type="button">▶</button>`}<button class="${repCls}" data-rep="${i.id}" type="button">${repLabel(i)}</button></div>
+        <div class="foot">${part===2?'':pom}${isRun||fin?'':`<button class="go" data-go="${i.id}" type="button">▶</button>`}<button class="${repCls}" data-rep="${i.id}" type="button">${repLabel(i)}</button></div>
       </div>
       <div class="grip" data-grip="${i.id}">⠿</div>
     </article>`;
