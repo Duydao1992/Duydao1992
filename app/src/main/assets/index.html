@@ -1476,7 +1476,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='17.3';
+const APPVER='17.4';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
@@ -1823,7 +1823,8 @@ function resumeAfter(justDone){
   LOG('INFO','↩ Quay lại việc dang dở "'+i.t+'" — còn '+con+' phút');
   setTimeout(()=>{
     speak('resumePrev',{cu:justDone?justDone.t:'',ten:i.t,con});
-    setTimeout(()=>startRun(i.id,true),1500);
+    /* KHÔNG tự vào việc — chỉ nhắc và chờ anh bấm ▶ */
+    if(!run){ pending=i.id; lastNag=Date.now(); renderQuest(); renderList(); }
   },1200);
 }
 function step(){
@@ -1889,12 +1890,9 @@ function clockWatch(){
     }
     if(BR&&BR.notify){try{BR.notify('🔒 Tới giờ cố định: '+i.t,HM(f)+' · '+i.m+' phút');}catch(_){}}
     save();
-    if(tre<=2) setTimeout(()=>{                        /* đúng giờ thì vào việc ngay */
-      if(stOf(i.id)) return;                           /* đã ✓/✗ trong lúc chờ thì thôi */
-      if(run&&run.id!==i.id) return;                   /* đã có việc khác đang chạy thì thôi */
-      startRun(i.id,true);
-    },1200);
-    else LOG('INFO','Phát hiện trễ '+tre+' phút — chỉ báo, không tự vào việc. Anh bấm Bắt đầu khi sẵn sàng.');
+    /* KHÔNG tự vào việc nữa, dù đúng giờ — chỉ báo rồi chờ anh bấm ▶ */
+    if(!run&&!stOf(i.id)){ pending=i.id; lastNag=Date.now(); }
+    LOG('INFO',(tre>2?'Phát hiện trễ '+tre+' phút — ':'')+'chỉ báo, không tự vào việc. Anh bấm Bắt đầu khi sẵn sàng.');
     renderQuest(); renderList(); pushPlan();
     return;
   }
@@ -2212,7 +2210,9 @@ document.getElementById('pApply').addEventListener('click',()=>{
   const nx=planCardId?nextAfter(planCardId):null;
   speak('planDone',{thu:DOW[dw],tiep:nx?nx.i.t:'không còn việc nào'});
   if(planCardId) finishItem(planCardId,'done');
-  if(nx) setTimeout(()=>{ if(!stOf(nx.i.id)) startRun(nx.i.id,true); },2200);
+  /* KHÔNG tự vào việc kế — chỉ nhắc, anh bấm ▶ khi sẵn sàng */
+  if(nx) setTimeout(()=>{ if(stOf(nx.i.id)||run) return;
+    pending=nx.i.id; lastNag=Date.now(); renderQuest(); renderList(); },2200);
 });
 /* sang ngày mai thì áp dụng thật */
 function stampCreated(){           /* thẻ cũ chưa có mốc tạo -> tính là vừa cài */
