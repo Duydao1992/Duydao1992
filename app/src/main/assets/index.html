@@ -843,6 +843,16 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 .pitem .ph1 .uu{font-size:10px;color:var(--mu);font-weight:600}
 .pitem textarea{width:100%;margin-top:8px;background:var(--s1);border:1px solid var(--bd);border-radius:11px;padding:9px;font-size:12.5px;line-height:1.6;min-height:70px;resize:vertical}
 .pitem .rm{background:none;border:0;color:#ff7b7d;font-size:12px;font-weight:700;padding:3px 6px}
+/* danh sách việc nhỏ trong màn LÊN LỊCH: mỗi dòng là một ô tick của ngày mai */
+.plck{margin-top:9px}
+.plck .ckhead{font-size:10.5px;color:var(--mu);font-weight:700;margin:0 2px 6px}
+.plrow{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.plrow b{font-size:10.5px;color:var(--mu);min-width:13px;text-align:right;font-weight:700}
+.plrow input{flex:1;min-width:0;background:var(--s1);border:1px solid var(--bd);border-radius:10px;
+  padding:9px 10px;font-size:12.5px;color:var(--tx)}
+.plrm{background:none;border:0;color:#ff7b7d;font-size:13px;font-weight:700;padding:4px 6px;line-height:1}
+.pladd{background:var(--s1);border:1px dashed var(--bd);border-radius:10px;color:#9fb0c7;
+  font-size:11.5px;font-weight:700;padding:8px 10px;width:100%;margin-top:2px}
 .pbtn{width:100%;border-radius:13px;padding:13px;font-size:13.5px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--tx);margin-top:8px}
 .pbtn.go2{background:linear-gradient(90deg,#a855f7,#f0c419);color:#0d1016;border:0}
 .pnote{font-size:11px;color:#d7b3ff;background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.35);border-radius:12px;padding:10px;line-height:1.55;margin-bottom:12px}
@@ -1464,7 +1474,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='17.1';
+const APPVER='17.2';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
@@ -2099,6 +2109,8 @@ function toast(msg){
 }
 /* ===================== LÊN LỊCH CHO NGÀY MAI ===================== */
 let planAdd=false, planCardId=null;
+/* màn LÊN LỊCH chỉ dành cho Công việc và Học tập — ba phân loại kia không lên lịch trước */
+const lenLich=k=>k==='cv'||k==='ht';
 const pendOf=()=>{ if(!state.pend||state.pend.d!==tmrKey()) state.pend={d:tmrKey(),det:{},mins:{},add:[]};
   return state.pend; };
 function detForDow(i,dow){ const d=i&&i.det; if(!d) return '';
@@ -2120,9 +2132,25 @@ function closePlan(){
   document.getElementById('scrimP').classList.remove('on');
   document.getElementById('sheetP').classList.remove('on');
 }
+/* mỗi DÒNG chi tiết là MỘT việc nhỏ; hôm sau mỗi dòng thành một ô tick trong thẻ */
+function plGet(id,fb){ const P=pendOf();
+  const v=(id[0]==='+')?(P.add[Number(id.slice(1))]||{})._det:P.det[id];
+  return v!=null?String(v):String(fb||''); }
+function plSet(id,val){ const P=pendOf();
+  if(id[0]==='+'){ const o=P.add[Number(id.slice(1))]; if(o) o._det=val; } else P.det[id]=val;
+  save(); }
+function plBox(id,fb,ph){
+  const raw=plGet(id,fb), L=raw===''?['']:raw.split('\n');
+  return `<div class="plck" data-for="${esc(id)}">
+    <div class="ckhead">${ckLines(raw).length} việc nhỏ</div>
+    ${L.map((t,k)=>`<div class="plrow"><b>${k+1}</b>
+      <input data-pl="${esc(id)}" value="${esc(t)}" placeholder="${esc(ph)} ${k+1}…">
+      <button class="plrm" data-plrm="${esc(id)}" data-plk="${k}" type="button">✕</button></div>`).join('')}
+    <button class="pladd" data-pladd="${esc(id)}" type="button">＋ Thêm việc nhỏ</button></div>`;
+}
 function renderPlanList(){
   const P=pendOf(), dw=tmrDow();
-  const items=onDay(dw).filter(i=>!isPlanCard(i));
+  const items=onDay(dw).filter(i=>!isPlanCard(i)&&lenLich(i.k));
   const rows=items.map(i=>{
     const c=CATof(i.k), Q=QU(i.q);
     const txt=(P.det[i.id]!=null)?P.det[i.id]:detForDow(i,dw);
@@ -2132,23 +2160,40 @@ function renderPlanList(){
         <span class="nmp">${esc(i.t)}</span>
         <span class="uu" style="color:${Q.c}">${Q.sym}</span>
         <input type="number" min="1" max="1440" step="5" data-pm="${i.id}" value="${mn}"><span class="uu">phút</span></div>
-      <textarea data-pd="${i.id}" placeholder="Chi tiết cho ${DOW[dw]}…">${esc(txt)}</textarea></div>`;}).join('');
-  const news=(P.add||[]).map((o,k)=>`<div class="pitem new" data-new="${k}">
+      ${plBox(i.id,txt,'Việc nhỏ cho '+DOW[dw])}</div>`;}).join('');
+  const news=(P.add||[]).filter(o=>lenLich(o.k)).map((o,k)=>`<div class="pitem new" data-new="${k}">
       <div class="ph1"><span class="dot" style="width:10px;height:10px;border-radius:3px;background:${CATof(o.k).c}"></span>
         <span class="nmp">＋ ${esc(o.t)}</span><span class="uu">${o.m} phút</span>
         <button class="rm" data-rmnew="${k}" type="button">Bỏ</button></div>
-      <textarea data-pn="${k}" placeholder="Chi tiết…">${esc(o._det||'')}</textarea></div>`).join('');
+      ${plBox('+'+k,o._det||'','Việc nhỏ')}</div>`).join('');
   document.getElementById('pList').innerHTML=
-    (rows||'<div class="vstat" style="text-align:left">Ngày mai chưa có nhiệm vụ nào lặp lại.</div>')
+    (rows||'<div class="vstat" style="text-align:left">Ngày mai chưa có nhiệm vụ Công việc hay Học tập nào lặp lại.</div>')
     +(news?`<div class="shead" style="margin:14px 0 8px">Thêm mới cho ngày mai</div>`+news:'');
 }
 document.getElementById('pList').addEventListener('input',e=>{
   const P=pendOf();
-  const td=e.target.closest('[data-pd]'); if(td){ P.det[td.dataset.pd]=td.value; save(); return; }
+  const ti=e.target.closest('[data-pl]');
+  if(ti){ const id=ti.dataset.pl, box=ti.closest('.plck');
+    const vals=[...box.querySelectorAll('[data-pl]')].map(x=>x.value);
+    plSet(id,vals.join('\n'));
+    const hd=box.querySelector('.ckhead'); if(hd) hd.textContent=ckLines(vals.join('\n')).length+' việc nhỏ';
+    return; }
   const tm=e.target.closest('[data-pm]'); if(tm){ P.mins[tm.dataset.pm]=Math.max(1,Math.min(1440,Number(tm.value)||1)); save(); return; }
-  const tn=e.target.closest('[data-pn]'); if(tn){ (P.add[Number(tn.dataset.pn)]||{})._det=tn.value; save(); }
+
 });
 document.getElementById('pList').addEventListener('click',e=>{
+  const ba=e.target.closest('[data-pladd]');
+  if(ba){ const id=ba.dataset.pladd, box=ba.closest('.plck');
+    const vals=[...box.querySelectorAll('[data-pl]')].map(x=>x.value); vals.push('');
+    plSet(id,vals.join('\n')); renderPlanList();
+    const ns=document.querySelectorAll('.plck[data-for="'+CSS.escape(id)+'"] [data-pl]');
+    if(ns.length) ns[ns.length-1].focus();
+    return; }
+  const br=e.target.closest('[data-plrm]');
+  if(br){ const id=br.dataset.plrm, box=br.closest('.plck');
+    const vals=[...box.querySelectorAll('[data-pl]')].map(x=>x.value);
+    vals.splice(Number(br.dataset.plk),1); if(!vals.length) vals.push('');
+    plSet(id,vals.join('\n')); renderPlanList(); return; }
   const b=e.target.closest('[data-rmnew]'); if(!b) return;
   pendOf().add.splice(Number(b.dataset.rmnew),1); save(); renderPlanList();
 });
@@ -2502,7 +2547,7 @@ document.getElementById('dDows').innerHTML=[1,2,3,4,5,6,0].map(d=>`<button type=
 function quickVals(){ return form.unit==='pom'?[1,2,3,4,5,6,7,8,9,10]:[15,30,45,60,90,120]; }
 function paintCats(){
   document.getElementById('fCats').innerHTML=
-    catsByQ().map(c=>`<button type="button" data-k="${c.k}" title="${esc(c.n)}"><span class="dot" style="background:${c.c}"></span><span class="nm2">${esc(c.n)}</span></button>`).join('')
+    catsByQ().filter(c=>!planAdd||lenLich(c.k)).map(c=>`<button type="button" data-k="${c.k}" title="${esc(c.n)}"><span class="dot" style="background:${c.c}"></span><span class="nm2">${esc(c.n)}</span></button>`).join('')
     +'<button type="button" class="plus" id="fAddCat">＋ Thêm phân loại</button>';
   document.querySelectorAll('#fCats [data-k]').forEach(b=>{
     const on=b.dataset.k===form.k,c=CATof(b.dataset.k).c;
