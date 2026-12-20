@@ -1432,7 +1432,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='16.6';
+const APPVER='16.7';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
@@ -2452,6 +2452,8 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['today','h
 let editing=null,touchedQ=false;
 const quadBtns=(cur)=>QUADS.map(Q=>`<button type="button" data-q="${Q.q}" style="${Q.q===cur?'border-color:'+Q.c+';background:'+Q.c+'1f;color:'+Q.c:''}">
   <span class="sy">${Q.sym}</span><span class="tx">${Q.n.replace(' – ','<br>')}</span></button>`).join('');
+/* phân loại được chia pomodoro: Công việc và Học Tập */
+const coPom=k=>k==='cv'||k==='ht';
 let form={k:'cv',m:30,pn:0,unit:'min',q:2,rep:'day',ex:[],fx:null,pom:true,det:{mode:'one',one:'',days:{}},detDow:todayDow};
 document.getElementById('fDows').innerHTML=[1,2,3,4,5,6,0].map(d=>`<button type="button" data-d="${d}">${DOWS[d]}</button>`).join('');
 document.getElementById('dDows').innerHTML=[1,2,3,4,5,6,0].map(d=>`<button type="button" data-dd="${d}">${DOWS[d]}</button>`).join('');
@@ -2471,7 +2473,7 @@ function paintForm(){
   const isPlan=!!(editing&&isPlanCard(editing));
   for(const id of ['fUnitWrap','fMinsLb','fCalc']){const el=document.getElementById(id);if(el)el.style.display=isPlan?'none':'';}
   document.querySelector('.mins-row').style.display=isPlan?'none':'flex';
-  const isCv=form.k==='cv'&&!isPlan;
+  const isCv=coPom(form.k)&&!isPlan;
   document.getElementById('fUnitWrap').style.display=isCv?'block':'none';
   document.getElementById('uMin').classList.toggle('on',form.unit==='min');
   document.getElementById('uPom').classList.toggle('on',form.unit==='pom');
@@ -2514,7 +2516,7 @@ function paintDet(){
 function fxClash(){     /* thẻ đang sửa có lố giờ, đè lên thẻ cố định phía sau không */
   const meId=editing?editing.id:null;
   const mRaw=Number(document.getElementById('fMins').value)||form.m||0;
-  const mm=(form.k==='cv'&&form.unit==='pom')?pomTotal(form.pn):mRaw;
+  const mm=(coPom(form.k)&&form.unit==='pom')?pomTotal(form.pn):mRaw;
   if(!mm) return null;
   /* dựng lại trục thời gian của ngày với giá trị đang sửa */
   const list=visible().map(i=>i.id===meId?{...i,m:mm,fx:form.fx||undefined}:i);
@@ -2657,7 +2659,7 @@ document.getElementById('fCats').addEventListener('click',e=>{
   const b=e.target.closest('[data-k]');if(!b)return;
   form.k=b.dataset.k;const c=CATof(form.k);
   if(!touchedQ) form.q=c.q||4;          /* chưa tự chọn ô nào thì nhảy theo phân loại */
-  if(form.k!=='cv') form.unit='min';
+  if(!coPom(form.k)) form.unit='min';
   paintForm();});
 document.getElementById('fQuad').addEventListener('click',e=>{
   const b=e.target.closest('[data-q]');if(!b)return;form.q=Number(b.dataset.q);touchedQ=true;paintForm();});
@@ -2706,7 +2708,7 @@ document.getElementById('fSave').addEventListener('click',()=>{
     ex:form.rep==='except'?(form.ex||[]).slice():undefined,
     d:form.rep==='day'?todayDow:undefined,
     fx:form.fx||undefined,
-    pom:form.k==='cv'?(isPom?true:!!form.pom):undefined,
+    pom:coPom(form.k)?(isPom?true:!!form.pom):undefined,
     det:detClean(form.det)};
   if(planAdd&&!editing){
     const P=pendOf(); P.add.push({...o,_det:detClean(form.det)?(form.det.mode==='week'?(form.det.days||{})[tmrDow()]||'':form.det.one||''):''});
