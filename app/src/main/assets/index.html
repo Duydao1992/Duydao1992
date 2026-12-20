@@ -1014,7 +1014,7 @@ const MSGDEF=[
   ['resume',    'Chạy tiếp ({ten}, {con})',                      'Mình làm tiếp {ten} nha anh, còn {con} phút nữa.'],
   ['stop',      'Để làm sau ({ten})',                            'Em để {ten} lại làm sau nha anh. Nhiệm vụ này chưa được đánh dấu gì cả.'],
   ['cancel',    'Huỷ hôm nay ({ten})',                           'Em đã ghi {ten} là chưa hoàn thành trong hôm nay nha anh.'],
-  ['urgentFirst','Việc Quan trọng - Khẩn cấp chưa xong ({ten})', '{ten} là việc Quan trọng và Khẩn cấp mà hôm nay chưa xong. Mình làm việc này trước nha anh.'],
+  ['urgentFirst','Việc {hang} chưa xong ({ten})', '{ten} là việc {hang} mà hôm nay chưa xong. Mình làm việc này trước nha anh.'],
   ['waiting',   'Chưa bấm Bắt đầu ({ten})',                      'Anh ơi, {ten} vẫn đang chờ anh bấm Bắt đầu đó nha.'],
   ['workEnd',   'Hết giờ làm trong ngày',                        'Đã hết giờ làm việc hôm nay. Nghỉ ngơi thôi anh ơi.'],
   ['remind',    'Nhắc cài việc ngày mai ({gio_nhac})',           'Đã {gio_nhac}. Anh ơi hãy cài công việc cho ngày mai để mình đi đúng lộ trình anh nha.']];
@@ -1062,14 +1062,21 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({items:state.items,c
 /* ===================== NHẬT KÝ ===================== */
 const BR=(typeof NhipNgay!=='undefined')?NhipNgay:null;
 let logs=[]; try{logs=JSON.parse(localStorage.getItem(LOGKEY)||'[]');}catch(_){logs=[];}
-let logFilter='all';
+let logFilter='all', logSaved=true, logCut=0;
 const stamp=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());};
 function LOG(level,msg,extra){
   let m=String(msg);
   if(extra!=null){try{m+=' | '+(typeof extra==='string'?extra:JSON.stringify(extra));}catch(_){m+=' | '+extra;}}
   const e={t:stamp(),l:level,m:m.slice(0,600)};
   logs.push(e); if(logs.length>500) logs=logs.slice(-500);
-  try{localStorage.setItem(LOGKEY,JSON.stringify(logs));}catch(_){}
+  /* trước đây lưu hỏng thì nuốt lỗi: mở lại app là nhật ký quay về bản cũ mà không ai biết.
+     Nay hết chỗ thì cắt bớt rồi lưu lại, cắt tới 3 lần; vẫn hỏng thì ghi rõ ra màn hình. */
+  logSaved=false;
+  for(let lan=0;lan<4&&!logSaved;lan++){
+    try{ localStorage.setItem(LOGKEY,JSON.stringify(logs)); logSaved=true; }
+    catch(_){ if(logs.length>40){ const truoc=logs.length; logs=logs.slice(-Math.floor(logs.length/2));
+                                  logCut+=truoc-logs.length; } else break; }
+  }
   if(BR&&BR.append){try{BR.append('['+new Date().toISOString()+'] '+level+'  '+e.m);}catch(_){}}
   if(document.getElementById('logBox')) paintLog();
 }
@@ -1090,7 +1097,9 @@ function logText(){
 function paintLog(){
   const box=document.getElementById('logBox'); if(!box) return;
   const list=logs.filter(e=>logFilter==='all'||e.l!=='INFO').slice(-250).reverse();
-  box.innerHTML=list.length?list.map(e=>`<div class="${e.l==='ERROR'?'e':e.l==='WARN'?'w':'i'}"><span class="t">[${e.t}]</span> ${esc(e.m)}</div>`).join(''):'<div class="i">Chưa có dòng nào.</div>';
+  const canhBao=(logSaved&&!logCut)?''
+    :`<div class="e">⚠ Máy hết chỗ lưu nhật ký${logCut?' — đã phải bỏ '+logCut+' dòng cũ':''}. Bấm "Lưu file" để giữ lại phần đang có.</div>`;
+  box.innerHTML=list.length?canhBao+list.map(e=>`<div class="${e.l==='ERROR'?'e':e.l==='WARN'?'w':'i'}"><span class="t">[${e.t}]</span> ${esc(e.m)}</div>`).join(''):canhBao+'<div class="i">Chưa có dòng nào.</div>';
   const a=document.getElementById('lgAll'),b=document.getElementById('lgErr');
   if(a){a.classList.toggle('on',logFilter==='all');b.classList.toggle('on',logFilter!=='all');}
 }
@@ -1476,7 +1485,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='17.4';
+const APPVER='17.5';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
@@ -1926,7 +1935,8 @@ function clockWatch(){
   if(pending&&!run&&Date.now()-lastNag>=60000){
     lastNag=Date.now();
     const i=state.items.find(x=>x.id===pending);
-    if(i){ speak(isUrgent(i.q)?'urgentFirst':'waiting',{ten:i.t});
+    /* hạng 3 là KHÔNG quan trọng – Khẩn cấp; trước đây đọc nhầm thành "Quan trọng và Khẩn cấp" */
+    if(i){ speak(isUrgent(i.q)?'urgentFirst':'waiting',{ten:i.t,hang:QU(i.q).n});
       if(BR&&BR.notify){try{BR.notify('Vẫn đang chờ: '+i.t,'Bấm Bắt đầu để vào việc');}catch(_){}}
       LOG('INFO','Nhắc lại (mỗi phút): chưa bấm Bắt đầu "'+i.t+'"'); }
     else pending=null;
