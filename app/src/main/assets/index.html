@@ -1103,6 +1103,11 @@ const offOf=t=>((((toMin(t)-DAYSTART)%1440)+1440)%1440);     /* giờ cố đị
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const histOn=d=>(state.hist[d]||{});
 const stOf=id=>histOn(d10())[id]||null;        /* 'done' | 'cancel' | null */
+/* anh bấm "đưa trở lại lịch": thẻ này hôm nay KHÔNG được tạm gác, và không bị bỏ lại phía sau */
+const giuOn=d=>(state.keep&&state.keep[d])||[];
+const giuLai=id=>giuOn(d10()).includes(id);
+const datGiu=(id,on)=>{ state.keep=state.keep||{}; const k=d10();
+  const l=(state.keep[k]||[]).filter(x=>x!==id); if(on) l.push(id); state.keep[k]=l; };
 function detOf(i,dow){                          /* chi tiết nhiệm vụ của ngày dow */
   const d=i&&i.det; if(!d) return '';
   if(d.mode==='week') return ((d.days||{})[dow]||'').trim();
@@ -1233,6 +1238,8 @@ function schedule(items){
     }
     else {
       st=t; if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER));
+      /* thẻ anh yêu cầu giữ lại mà đã trôi qua -> kéo tới BÂY GIỜ, không để nằm chết ở quá khứ */
+      if(giuLai(i.id)&&!stOf(i.id)&&st+m<=N) st=Math.max(st,Math.round(N));
       let g=0;                       /* né thẻ cố định lẫn thẻ đã xếp; khe vừa thì cắt đôi */
       while(g++<200){
         const conf=used.filter(b=>b.id!==i.id&&st<b.e+GAP&&st+Math.max(m,1)>b.s-GAP);
@@ -1275,7 +1282,7 @@ function schedule(items){
   /* hết giờ trong ngày -> tạm gác việc ít quan trọng nhất, dư giờ thì tự phục hồi */
   const drop=new Set();
   const endOf=(P,id)=>Math.max(P.plan[id]?P.plan[id].en:0,P.part2[id]?P.part2[id].en:0);
-  const canDrop=i=>!isPlanCard(i)&&!stOf(i.id)&&!(run&&run.id===i.id);
+  const canDrop=i=>!isPlanCard(i)&&!stOf(i.id)&&!giuLai(i.id)&&!(run&&run.id===i.id);
   let PL=buildPlan(drop);
   const posMin=()=>{let mx=0;
     for(const i of items){ if(drop.has(i.id)||isPlanCard(i)||!PL.plan[i.id]) continue;
@@ -1426,6 +1433,7 @@ function schedule(items){
   for(const r of rows){                 /* đã qua giờ thực tế mà chưa làm -> ✗ và làm mờ */
     if(r.status) continue;              /* hàng phần 2 cũng phải bị đánh ✗ khi đã qua giờ */
     if(run&&run.id===r.i.id) continue;
+    if(giuLai(r.i.id)) continue;        /* anh đã bấm "làm lại" -> không gạch nữa, để còn bấm ▶ */
     if(r.en<=N) r.miss=r.miss||1;
   }
   /* chồng giờ: thẻ nào chạy lố sang mốc giờ của thẻ cố định phía sau */
@@ -1456,7 +1464,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='16.9';
+const APPVER='17.0';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
@@ -2632,8 +2640,17 @@ function openSheet(item){
   document.getElementById('sheetTitle').textContent=item?'Sửa thẻ':(planAdd?'Thêm nhiệm vụ cho ngày mai':'Thêm thẻ mới');
   document.getElementById('fDel').hidden=!item;
   const u=document.getElementById('fUndo');
-  u.style.display=(item&&stOf(item.id))?'block':'none';
-  if(item&&stOf(item.id)) u.textContent='↺ Bỏ đánh dấu "'+(stOf(item.id)==='done'?'hoàn thành':'huỷ')+'" hôm nay';
+  /* thẻ bị gạch có 3 kiểu: ✓/✗ đã lưu, TẠM GÁC, và QUÁ GIỜ tự đánh ✗ — kiểu nào cũng phải có đường quay lại */
+  let kieu='';
+  if(item){
+    if(stOf(item.id)) kieu='st';
+    else { const r=schedule(visible()).find(x=>x.i.id===item.id);
+           if(r&&r.drop) kieu='gac'; else if(r&&r.miss) kieu='tre'; }
+  }
+  u.style.display=kieu?'block':'none';
+  if(kieu==='st')       u.textContent='↺ Bỏ đánh dấu "'+(stOf(item.id)==='done'?'hoàn thành':'huỷ')+'" hôm nay';
+  else if(kieu==='gac') u.textContent='↺ Bỏ tạm gác — xếp lại vào hôm nay';
+  else if(kieu==='tre') u.textContent='↺ Làm lại từ bây giờ';
   paintForm();
   document.getElementById('scrim').classList.add('on');
   const sh=document.getElementById('sheet');sh.classList.add('on');sh.scrollTop=0;
@@ -2716,10 +2733,14 @@ document.getElementById('fDows').addEventListener('click',e=>{
   form.ex=form.ex.includes(d)?form.ex.filter(x=>x!==d):form.ex.concat(d);paintForm();});
 document.getElementById('fUndo').addEventListener('click',()=>{
   if(!editing) return;
+  const coSt=!!stOf(editing.id);
   if(state.hist[d10()]) delete state.hist[d10()][editing.id];
   if(state.rec.map) delete state.rec.map[editing.id];
-  state.fired.ids=(state.fired.ids||[]).filter(x=>x!==editing.id);
-  LOG('INFO','Bỏ đánh dấu "'+editing.t+'" — làm lại hôm nay');
+  state.fired.ids=(state.fired.ids||[]).filter(x=>x!==editing.id&&x!==editing.id+'#2');
+  /* kiểu nào cũng ghim vào hôm nay, không thì vừa bỏ dấu xong đã bị gạch lại ngay vì đã qua giờ */
+  datGiu(editing.id,true);
+  save();
+  LOG('INFO',(coSt?'Bỏ đánh dấu "':'Đưa trở lại lịch "')+editing.t+'" — làm lại hôm nay');
   closeSheet(); render();
 });
 document.getElementById('fDel').addEventListener('click',()=>{
@@ -3159,6 +3180,8 @@ function applyBackup(txt){
   state.goals=d.goals||{};
   if(d.dharma) state.dharma={...state.dharma,...d.dharma};
   state.rec=(d.rec&&d.rec.d===d10())?d.rec:{d:d10(),map:{}};
+  /* kho "giữ lại" chỉ có giá trị trong ngày -> bỏ hết ngày cũ, khỏi phình dần */
+  state.keep=(d.keep&&d.keep[d10()])?{[d10()]:d.keep[d10()]}:{};
   state.fired={d:d10(),ids:[]};
   state.items=state.items.map(i=>{const x={...i};
     if(!x.rep) x.rep=x.w?'week':'day'; delete x.w;
