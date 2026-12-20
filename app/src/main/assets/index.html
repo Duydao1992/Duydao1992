@@ -1455,6 +1455,8 @@ function schedule(items){
     if(r.status) continue;              /* hàng phần 2 cũng phải bị đánh ✗ khi đã qua giờ */
     if(run&&run.id===r.i.id) continue;
     if(giuLai(r.i.id)) continue;        /* anh đã bấm "làm lại" -> không gạch nữa, để còn bấm ▶ */
+    /* app ngủ quên, chưa hề nhắc thẻ này mà đã gạch thì oan: chỉ gạch thẻ ĐÃ ĐƯỢC NHẮC */
+    if(((state.fired&&state.fired.at)||{})[r.i.id+(r.part===2?'#2':'')]==null) continue;
     if(r.en<=N) r.miss=r.miss||1;
   }
   /* chồng giờ: thẻ nào chạy lố sang mốc giờ của thẻ cố định phía sau */
@@ -1485,7 +1487,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='17.5';
+const APPVER='17.6';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
@@ -2000,6 +2002,19 @@ function pushPlan(){
         if(at>Date.now()) ev.push({at,title:'Lời Pháp · đoạn '+(sl.idx+1),text:(D.lines[sl.idx]||'').slice(0,400)});
       }
     }
+    /* --- NGÀY MAI --- Lịch nền trước đây chỉ phủ ngày logic hiện tại. Thẻ khoá giờ nào đã
+       qua trong ngày này thì bị bỏ, mà lần kế của nó nằm ở ngày mai nên KHÔNG AI ĐẶT BÁO.
+       Hậu quả: ở app khác, qua 22:00 là nền câm hoàn toàn. Nay đặt trước thẻ khoá giờ ngày mai. */
+    {
+      const base2=dayStartMs()+1440*60000;
+      for(const i of onDay(tmrDow())){
+        if(!i.fx||isPlanCard(i)) continue;
+        const at=base2+offOf(i.fx)*60000;
+        if(at<=Date.now()) continue;
+        ev.push({at,w:1,title:'Tới giờ: '+i.t,
+          text:fill(M('due'),{ten:i.t,luc:i.fx,gio:durVi(Number(i.m)||0)})});
+      }
+    }
     ev.sort((a,b)=>a.at-b.at);
     const V=state.voice||{}, gui=ev.slice(0,60), js=JSON.stringify(gui);
     const ten=run?((state.items.find(x=>x.id===run.id)||{t:''}).t):'';
@@ -2019,7 +2034,7 @@ function pushPlan(){
 
 /* ===================== BẢNG QUEST & MÀN HÌNH TẬP TRUNG ===================== */
 function questHtml(){
-  const dt=new Date();
+  const dt=ngayGoiTen();   /* trước đây lấy new Date(): qua 22:00 là lệch ngày với thứ */
   const dtx=DOW[todayDow].replace('Thứ ','Thứ ')+', '+pad(dt.getDate())+'/'+pad(dt.getMonth()+1);
   if(run){
     const i=state.items.find(x=>x.id===run.id)||{t:'—',m:0};
