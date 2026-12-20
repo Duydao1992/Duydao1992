@@ -90,6 +90,21 @@ public class MainActivity extends AppCompatActivity {
     public class Bridge {
         @JavascriptInterface public void append(String line) { writeLog(line); }
         @JavascriptInterface public String path() { return logFile().getAbsolutePath(); }
+        /** Nhật ký do DỊCH VỤ NỀN ghi — phần web không thấy, phải đọc từ file ra. */
+        @JavascriptInterface public String readLog() {
+            try {
+                File f = logFile();
+                if (!f.exists()) return "";
+                byte[] all = new byte[(int) Math.min(f.length(), 200000L)];
+                java.io.RandomAccessFile ra = new java.io.RandomAccessFile(f, "r");
+                ra.seek(Math.max(0, f.length() - all.length));
+                ra.readFully(all); ra.close();
+                StringBuilder sb = new StringBuilder();
+                for (String ln : new String(all, Charset.forName("UTF-8")).split("\n"))
+                    if (ln.contains("NỀN")) sb.append(ln).append("\n");
+                return sb.toString();
+            } catch (Throwable t) { return ""; }
+        }
         @JavascriptInterface public void clear() {
             try { new FileOutputStream(logFile(), false).close(); } catch (Throwable ignored) { }
         }

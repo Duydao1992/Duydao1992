@@ -1069,7 +1069,11 @@ addEventListener('unhandledrejection',ev=>{const r=ev.reason;LOG('ERROR','Promis
 function logText(){
   return 'NHẬT KÝ NHỊP NGÀY — '+new Date().toLocaleString('vi-VN')+'\n'+'Thiết bị: '+navigator.userAgent+'\n'
     +'Cầu nối native: '+(BR?'CÓ':'KHÔNG')+'\n------------------------------------------------\n'
-    +logs.map(e=>'['+e.t+'] '+e.l.padEnd(5)+'  '+e.m).join('\n');
+    +logs.map(e=>'['+e.t+'] '+e.l.padEnd(5)+'  '+e.m).join('\n')
+    +(()=>{ try{ const n=BR&&BR.readLog?BR.readLog():''; 
+      return n?('\n\n=== PHẦN DỊCH VỤ NỀN (chạy khi ở app khác / tắt màn hình) ===\n'+n)
+              :'\n\n=== PHẦN DỊCH VỤ NỀN: KHÔNG CÓ DÒNG NÀO — dịch vụ nền không chạy ==='; }
+      catch(e){ return '\n\n=== PHẦN DỊCH VỤ NỀN: không đọc được ==='; } })();
 }
 function paintLog(){
   const box=document.getElementById('logBox'); if(!box) return;
@@ -1428,7 +1432,8 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='16.2';
+const APPVER='16.3';
+let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
 async function gecToken(){
@@ -1822,27 +1827,30 @@ function clockWatch(){
     if(!i.fx||r.status) continue;
     if((state.fired.ids||[]).includes(i.id)) continue;
     const f=offOf(i.fx);
-    if(N<f||N>=f+2) continue;
+    /* cửa sổ cũ chỉ 2 phút — app ngủ qua 2 phút đó là mất luôn, không báo không cắt */
+    if(N<f||N>=f+Math.max(2,Number(i.m)||2)) continue;
+    const tre=Math.round(N-f);
     state.fired.ids.push(i.id);
     if(run&&run.id===i.id){ save(); break; }
     if(run){
       const cu=state.items.find(x=>x.id===run.id);
       state.resume={id:run.id,name:cu?cu.t:''};
-      LOG('INFO','🔒 '+HM(f)+' cắt ngang "'+(cu?cu.t:'')+'" → ưu tiên "'+i.t+'"');
+      LOG('INFO','🔒 '+HM(f)+' cắt ngang "'+(cu?cu.t:'')+'" → ưu tiên "'+i.t+'"'+(tre>2?' (phát hiện trễ '+tre+' phút)':''));
       stopRun(false);                                  /* tiến độ được lưu lại */
       speak('interrupt',{ten:i.t,cu:cu?cu.t:'việc đang làm',luc:HM(f)});
     }else{
       state.resume=null;
-      LOG('INFO','🔒 Tới giờ cố định "'+i.t+'" ('+HM(f)+')');
+      LOG('INFO','🔒 Tới giờ cố định "'+i.t+'" ('+HM(f)+')'+(tre>2?' (phát hiện trễ '+tre+' phút)':''));
       speak('due',{ten:i.t,luc:HM(f),gio:durVi(Number(i.m))});
     }
     if(BR&&BR.notify){try{BR.notify('🔒 Tới giờ cố định: '+i.t,HM(f)+' · '+i.m+' phút');}catch(_){}}
     save();
-    setTimeout(()=>{                                   /* vào việc cố định ngay */
+    if(tre<=2) setTimeout(()=>{                        /* đúng giờ thì vào việc ngay */
       if(stOf(i.id)) return;                           /* đã ✓/✗ trong lúc chờ thì thôi */
       if(run&&run.id!==i.id) return;                   /* đã có việc khác đang chạy thì thôi */
       startRun(i.id,true);
     },1200);
+    else LOG('INFO','Phát hiện trễ '+tre+' phút — chỉ báo, không tự vào việc. Anh bấm Bắt đầu khi sẵn sàng.');
     renderQuest(); renderList(); pushPlan();
     return;
   }
@@ -1931,10 +1939,13 @@ function pushPlan(){
     const ten=run?((state.items.find(x=>x.id===run.id)||{t:''}).t):'';
     if(BR.plan2) BR.plan2(js,ten,!!V.bg,Number(V.vol)||0.9,Number(V.rate)||1,V.devVoice||'');
     else BR.plan(js,ten,!!V.bg);
-    const moc=gui[0];
-    LOG('INFO','Gửi nền '+gui.length+' mốc'+(moc?(' · gần nhất '+new Date(moc.at).toLocaleTimeString('vi-VN')
-      +' “'+String(moc.title||'').slice(0,28)+'”'):' (không có mốc nào)')
-      +' · chạy nền '+(V.bg?'BẬT':'TẮT')+' · '+(BR.plan2?'plan2':'plan cũ'));
+    const moc=gui[0], ky=gui.length+'|'+(moc?Math.round(moc.at/60000)+'|'+moc.title:'');
+    if(ky!==lastPlanKey){            /* chỉ ghi khi lịch đổi, không thì tràn nhật ký */
+      lastPlanKey=ky;
+      LOG('INFO','Gửi nền '+gui.length+' mốc'+(moc?(' · gần nhất '+new Date(moc.at).toLocaleTimeString('vi-VN')
+        +' “'+String(moc.title||'').slice(0,28)+'”'):' (không có mốc nào)')
+        +' · chạy nền '+(V.bg?'BẬT':'TẮT')+' · '+(BR.plan2?'plan2':'plan cũ'));
+    }
   }catch(e){ LOG('ERROR','Gửi lịch nền lỗi: '+(e.message||e)); }
 }
 
