@@ -1262,10 +1262,14 @@ function schedule(items){
   const ghi=(i,P)=>{ plan[i.id]={st:P[0].s,en:P[0].e};
     if(P.length>1) phan[i.id]=P.slice(1).map(x=>({st:x.s,en:x.e})); };
   /* lượt 1: ★! đã trễ — xếp trước, từ bây giờ, theo thứ tự danh sách */
-  for(const i of items){
-    if(!uuTien.has(i.id)||skip.has(i.id)||chen.has(i.id)) continue;
-    ghi(i,datNhieuPhan(i,Math.round(N),mOf(i)));
-  }
+  /* thứ tự lên (anh chốt 21/12): ★! CỐ ĐỊNH trễ trước — giờ gốc gần bây giờ nhất lên đầu;
+     rồi mới tới ★! không cố định, theo thứ tự danh sách */
+  const vt=new Map(items.map((x,k)=>[x.id,k]));
+  const uuDS=items.filter(i=>uuTien.has(i.id)&&!skip.has(i.id)&&!chen.has(i.id))
+    .sort((a,b)=>((a.fx?0:1)-(b.fx?0:1))
+      ||((a.fx&&b.fx)?(offOf(b.fx)-offOf(a.fx)):0)
+      ||(vt.get(a.id)-vt.get(b.id)));
+  for(const i of uuDS) ghi(i,datNhieuPhan(i,Math.round(N),mOf(i)));
   /* lượt 2: còn lại theo đúng thứ tự anh kéo */
   for(const i of items){
     if(skip.has(i.id)||chen.has(i.id)||uuTien.has(i.id)) continue;
@@ -1610,7 +1614,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='17.8';
+const APPVER='17.9';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
