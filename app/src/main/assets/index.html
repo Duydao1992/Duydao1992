@@ -1432,7 +1432,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='16.5';
+const APPVER='16.6';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
@@ -1944,7 +1944,9 @@ function pushPlan(){
     ev.sort((a,b)=>a.at-b.at);
     const V=state.voice||{}, gui=ev.slice(0,60), js=JSON.stringify(gui);
     const ten=run?((state.items.find(x=>x.id===run.id)||{t:''}).t):'';
-    if(BR.plan2) BR.plan2(js,ten,!!V.bg,Number(V.vol)||0.9,Number(V.rate)||1,V.devVoice||'');
+    /* app đang hiện thì lớp web đọc, nền phải im — nếu không một mốc bị đọc HAI lần */
+    const hienRa=(typeof document!=='undefined'&&document.visibilityState==='visible');
+    if(BR.plan2) BR.plan2(js,ten,!!V.bg,Number(V.vol)||0.9,Number(V.rate)||1,V.devVoice||'',hienRa);
     else BR.plan(js,ten,!!V.bg);
     const moc=gui[0], ky=gui.length+'|'+(moc?Math.round(moc.at/60000)+'|'+moc.title:'');
     if(ky!==lastPlanKey){            /* chỉ ghi khi lịch đổi, không thì tràn nhật ký */

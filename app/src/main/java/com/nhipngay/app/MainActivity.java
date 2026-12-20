@@ -190,9 +190,15 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface public void plan2(String eventsJson, String title, boolean bg,
                                                double vol, double rate, String voice) {
+            plan2(eventsJson, title, bg, vol, rate, voice, false);
+        }
+
+        @JavascriptInterface public void plan2(String eventsJson, String title, boolean bg,
+                                               double vol, double rate, String voice, boolean appVisible) {
             ttsVol = (float) (vol > 0 ? vol : 0.9);
             ttsRate = (float) (rate > 0 ? rate : 1);
             ttsVoice = voice == null ? "" : voice;
+            appOnTop = appVisible;
             plan(eventsJson, title, bg);
         }
 
@@ -202,6 +208,7 @@ public class MainActivity extends AppCompatActivity {
             it.putExtra("events", eventsJson);
             it.putExtra("title", title == null ? "" : title);
             it.putExtra("vol", ttsVol); it.putExtra("rate", ttsRate); it.putExtra("voice", ttsVoice);
+            it.putExtra("vis", appOnTop);     /* app đang hiện -> nền không đọc, tránh đọc 2 lần */
             startSvc(it);
         }
 
@@ -269,6 +276,7 @@ public class MainActivity extends AppCompatActivity {
         }});
     }
 
+    private boolean appOnTop = false;
     private float ttsVol = 0.9f, ttsRate = 1f;
     private String ttsVoice = "";
 

@@ -33,6 +33,7 @@ public class QuestService extends Service {
 
     static class Ev { long at; String title; String text; boolean fired; }
 
+    private boolean appOnTop = false;
     private final List<Ev> events = new ArrayList<>();
     private String questTitle = "";
     private float vol = 0.9f, rate = 1f;
@@ -77,6 +78,7 @@ public class QuestService extends Service {
             rate = it.getFloatExtra("rate", 1f);
             voice = it.getStringExtra("voice");
             if (voice == null) voice = "";
+            appOnTop = it.getBooleanExtra("vis", false);
             parse(it.getStringExtra("events"));
             int dat = scheduleAlarms();       /* báo thức cấp hệ thống: kêu cả khi tắt màn hình */
             MainActivity.log(this, "[" + gio() + "] NỀN   Nhận " + events.size()
@@ -155,16 +157,18 @@ public class QuestService extends Service {
         Ev e = events.get(idx);
         if (e.fired) return;
         e.fired = true;
-        boolean doc = Speaker.say(e.text, vol, rate, voice);
-        if (!doc && h != null) {                 /* bộ đọc chưa sẵn sàng: thử lại vài lần */
+        /* app đang hiện thì lớp web đã đọc rồi — nền im để khỏi đọc hai lần */
+        boolean doc = appOnTop ? false : Speaker.say(e.text, vol, rate, voice);
+        if (!doc && !appOnTop && h != null) {                 /* bộ đọc chưa sẵn sàng: thử lại vài lần */
             final String tx = e.text;
             for (int k = 1; k <= 3; k++) h.postDelayed(new Runnable() {
                 @Override public void run() { Speaker.say(tx, vol, rate, voice); }
             }, k * 1500L);
         }
         MainActivity.log(this, "[" + gio() + "] NỀN   Tới mốc \"" + e.title + "\" · đọc: "
-                + (doc ? "CÓ" : "KHÔNG (bộ đọc chưa sẵn sàng)") + " · loa báo thức "
-                + Speaker.alarmVolPct() + "%");
+                + (appOnTop ? "KHÔNG (app đang mở, lớp web đọc)"
+                            : (doc ? "CÓ" : "KHÔNG (bộ đọc chưa sẵn sàng)"))
+                + " · loa báo thức " + Speaker.alarmVolPct() + "%");
         alert(e.title == null ? "Nhịp Ngày" : e.title, e.text);
         updateOngoing();
     }
