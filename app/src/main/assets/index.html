@@ -1184,7 +1184,7 @@ function schedule(items){
   const trim={};
   const mOf=i=>Math.max(1,(Number(i.m)||0)-(trim[i.id]||0));
   const buildPlan=(skip)=>{
-  let t=0; const plan={}, part2={};
+  let t=0; const plan={}, part2={}, rutKhe={};   /* rutKhe: số phút rút cho vừa khe (hạng 2,3,4) */
   const used=items.filter(i=>i.fx&&!isPlanCard(i)&&!skip.has(i.id))
     .map(i=>({s:offOf(i.fx),e:offOf(i.fx)+mOf(i),id:i.id}));
   /* giữ chỗ cho thẻ ĐANG CHẠY ngay từ đầu, để thẻ đứng trước nó trong danh sách còn biết mà tránh */
@@ -1201,10 +1201,12 @@ function schedule(items){
       if(conf.length){
         const first=conf.reduce((a,b)=>b.s<a.s?b:a);
         const room=Math.round(first.s-GAP-st);     /* chừa 5 phút nghỉ trước giờ khoá */
-        /* đang chạy thì CẮT NGAY trước giờ khoá, dù phần đầu chỉ vài phút — phần còn lại làm bù sau */
-        if(room>=1&&m-room>=1){
+        /* đang chạy, hạng Quan trọng–Khẩn cấp: CẮT NGAY trước giờ khoá, phần còn lại làm bù sau */
+        if(room>=1&&m-room>=1&&(i.q||4)===1){
           p1={s:st,e:st+room}; used.push({s:p1.s,e:p1.e,id:i.id});
           m-=room; st=first.e+GAP;
+        } else if(room>=1&&(i.q||4)!==1){               /* hạng khác: rút cho vừa khe */
+          rutKhe[i.id]=m-room; m=room;
         } else {
           st=conf.reduce((a,b)=>b.e>a.e?b:a).e+GAP;
         }
@@ -1225,9 +1227,12 @@ function schedule(items){
         const first=conf.reduce((a,b)=>b.s<a.s?b:a);    /* khối chắn SỚM NHẤT */
         const last=conf.reduce((a,b)=>b.e>a.e?b:a);
         const room=Math.round(first.s-GAP-st);          /* chừa 5 phút nghỉ trước thẻ khoá */
-        if(!p1&&room>=MINPART&&m-room>=MINTAIL){        /* phần 1 lấp đúng khe trước thẻ khoá */
-          p1={s:st,e:st+room}; used.push({s:p1.s,e:p1.e,id:i.id});
-          m-=room; st=first.e+GAP; continue;
+        if(!p1&&room>=MINPART&&m-room>=MINTAIL){
+          if((i.q||4)===1){                            /* Quan trọng–Khẩn cấp: CẮT ĐÔI, làm bù phần sau */
+            p1={s:st,e:st+room}; used.push({s:p1.s,e:p1.e,id:i.id});
+            m-=room; st=first.e+GAP; continue;
+          }
+          rutKhe[i.id]=m-room; m=room; break;          /* ba hạng còn lại: RÚT cho vừa khe, không cắt */
         }
         st=last.e+GAP;
       }
@@ -1247,7 +1252,7 @@ function schedule(items){
        Chỗ trống trước thẻ khoá do luật cắt sát khe lấp, không phải do đảo thứ tự. */
     t=Math.max(t,(p1?p1.e:en)+GAP);
   }
-  return {plan,part2};
+  return {plan,part2,rutKhe};
   };
   /* hết giờ trong ngày -> tạm gác việc ít quan trọng nhất, dư giờ thì tự phục hồi */
   const drop=new Set();
@@ -1291,7 +1296,7 @@ function schedule(items){
     drop.add(bad[0].id); PL=buildPlan(drop);
   }
   trimmedList=Object.keys(trim).filter(id=>!drop.has(id)).map(id=>({t:(items.find(x=>x.id===id)||{}).t||"",p:trim[id]}));
-  const plan=PL.plan, part2=PL.part2;
+  const plan=PL.plan, part2=PL.part2, rutKhe=PL.rutKhe||{};
   droppedCount=drop.size;
 
   /* 2. chia nhóm (bỏ qua thẻ đang tạm gác) */
@@ -1380,7 +1385,8 @@ function schedule(items){
   if(state.autoP===false){
     for(const r of rows){
       const q=plan[r.i.id]; if(q){ r.st=q.st; r.en=q.en; }
-      if(trim[r.i.id]) r.trim=trim[r.i.id];
+      const rut=(trim[r.i.id]||0)+(rutKhe[r.i.id]||0);
+      if(rut) r.trim=rut;
       r.late=false; r.pushed=false; r.rank=-1;
       if(r.miss===2) r.miss=0;                      /* không còn khái niệm hết giờ trong ngày */
     }
@@ -1432,7 +1438,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='16.7';
+const APPVER='16.8';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
