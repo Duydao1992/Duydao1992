@@ -1464,7 +1464,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='17.0';
+const APPVER='17.1';
 let lastPlanKey='';
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
@@ -1560,7 +1560,7 @@ async function speak(key,vars){
   if(!state.voice.on){ LOG('INFO','Giọng đang tắt, bỏ qua ['+key+']'); return; }
   const txt=fill(state.msg[key]!=null?state.msg[key]:DEFMSG[key]||'',vars||{});
   if(!txt.trim()){ LOG('WARN','Câu ['+key+'] rỗng, không đọc'); return; }
-  LOG('INFO','Đọc ['+key+'] '+txt.slice(0,70));
+  LOG('INFO','Đọc ['+key+'] '+txt);   /* ghi nguyên câu: cắt 70 ký tự khiến nhật ký trông như đọc thiếu */
   await speakOut(txt);
 }
 
@@ -1850,7 +1850,7 @@ function togglePause(){
 function clockWatch(){
   DAYSTART=startMin(); todayDow=ngayGoiTen().getDay();
   applyPending();
-  if(state.rec.d!==d10()){ state.rec={d:d10(),map:{}}; state.fired={d:d10(),ids:[]}; save(); }
+  if(state.rec.d!==d10()){ state.rec={d:d10(),map:{}}; state.fired={d:d10(),ids:[],at:{},n:{}}; save(); }
   const N=nowMin();
 
   /* --- thẻ 🔒 tới giờ: cắt ngang việc đang chạy, làm nó trước --- */
@@ -1891,11 +1891,18 @@ function clockWatch(){
   for(const r of due){
     /* phải phân biệt phần 1 và phần 2: trước đây ghi theo mã thẻ nên phần làm bù không bao giờ được nhắc */
     const key=r.i.id+(r.part===2?'#2':'');
-    if(r.status||(state.fired.ids||[]).includes(key)) continue;
+    if(r.status) continue;
+    /* trước đây chỉ ghi MÃ THẺ: nhắc một lần là thôi, lịch dời thẻ sang giờ khác thì câm luôn.
+       Nay ghi kèm MỐC GIỜ đã nhắc: dời quá 10 phút coi như mốc mới, phải nhắc lại. */
+    state.fired.at=state.fired.at||{}; state.fired.n=state.fired.n||{};
+    const daNhac=state.fired.at[key];
+    if(daNhac!=null&&Math.abs(daNhac-r.st)<10) continue;
+    if((state.fired.n[key]||0)>=4) continue;        /* chặn lải nhải nếu lịch xê dịch liên tục */
     if(run&&run.id===r.i.id) continue;
     if(snooze[r.i.id]&&Date.now()<snooze[r.i.id]) continue;
     const win=Math.max(2,Math.round(r.en-r.st));   /* nhắc suốt khung giờ của chính đoạn đó */
     if(N>=r.st&&N<r.st+win){
+      state.fired.at[key]=r.st; state.fired.n[key]=(state.fired.n[key]||0)+1;
       state.fired.ids.push(key); save();
       const p2=r.part===2, ten=p2?(r.i.t+' (phần còn lại)'):r.i.t, phut=p2?Math.round(r.en-r.st):Number(r.i.m);
       LOG('INFO',(p2?'↳ Làm tiếp "':'⏰ Tới giờ "')+r.i.t+'" ('+HM(r.st)+(p2?', còn '+phut+' phút':'')+')');
@@ -2737,6 +2744,8 @@ document.getElementById('fUndo').addEventListener('click',()=>{
   if(state.hist[d10()]) delete state.hist[d10()][editing.id];
   if(state.rec.map) delete state.rec.map[editing.id];
   state.fired.ids=(state.fired.ids||[]).filter(x=>x!==editing.id&&x!==editing.id+'#2');
+  for(const k of [editing.id,editing.id+'#2']){ if(state.fired.at) delete state.fired.at[k];
+                                                if(state.fired.n) delete state.fired.n[k]; }
   /* kiểu nào cũng ghim vào hôm nay, không thì vừa bỏ dấu xong đã bị gạch lại ngay vì đã qua giờ */
   datGiu(editing.id,true);
   save();
@@ -3182,7 +3191,7 @@ function applyBackup(txt){
   state.rec=(d.rec&&d.rec.d===d10())?d.rec:{d:d10(),map:{}};
   /* kho "giữ lại" chỉ có giá trị trong ngày -> bỏ hết ngày cũ, khỏi phình dần */
   state.keep=(d.keep&&d.keep[d10()])?{[d10()]:d.keep[d10()]}:{};
-  state.fired={d:d10(),ids:[]};
+  state.fired={d:d10(),ids:[],at:{},n:{}};
   state.items=state.items.map(i=>{const x={...i};
     if(!x.rep) x.rep=x.w?'week':'day'; delete x.w;
     const c=CATof(x.k);
