@@ -215,10 +215,14 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface public void notify(String title, String body) {
+            /* TRUOC DAY: gui thong bao bang cach thay CA lich nen bang 1 moc "ngay bay gio".
+               Hau qua: (1) huy het bao thuc he thong ("Nhan 1 moc · dat 0 bao thuc"),
+               (2) nen doc to phan than thong bao ("07:00 · 285 phut") = doc sai va doc trung.
+               Nay chi dang thong bao, khong doc, khong dung toi lich nen. */
             Intent it = new Intent(MainActivity.this, QuestService.class);
-            it.putExtra("events", "[{\"at\":" + System.currentTimeMillis() + ",\"title\":"
-                    + q(title) + ",\"text\":" + q(body) + "}]");
-            it.putExtra("title", title);
+            it.setAction(QuestService.ACT_NOTE);
+            it.putExtra("ntitle", title);
+            it.putExtra("nbody", body);
             startSvc(it);
         }
 
@@ -411,7 +415,9 @@ public class MainActivity extends AppCompatActivity {
         web.addJavascriptInterface(new Bridge(), "NhipNgay");
         web.loadUrl("file:///android_asset/index.html");
 
-        writeLog("[" + new Date() + "] INFO   Mo app, Android " + Build.VERSION.RELEASE + " / " + Build.MODEL);
+        writeLog("[" + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new Date())
+                + "] INFO   Mo app ngay " + new java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.US).format(new Date())
+                + ", Android " + Build.VERSION.RELEASE + " / " + Build.MODEL);
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {

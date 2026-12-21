@@ -1077,7 +1077,7 @@ function LOG(level,msg,extra){
     catch(_){ if(logs.length>40){ const truoc=logs.length; logs=logs.slice(-Math.floor(logs.length/2));
                                   logCut+=truoc-logs.length; } else break; }
   }
-  if(BR&&BR.append){try{BR.append('['+new Date().toISOString()+'] '+level+'  '+e.m);}catch(_){}}
+  if(BR&&BR.append){try{BR.append('['+stamp()+'] '+level+'  '+e.m);}catch(_){}}
   if(document.getElementById('logBox')) paintLog();
 }
 addEventListener('error',ev=>LOG('ERROR',(ev.message||'Lỗi không rõ')+' @ '+((ev.filename||'').split('/').pop()||'?')+':'+(ev.lineno||0)));
@@ -1224,7 +1224,33 @@ function schedule(items){
                        &&offOf(i.fx)+mOf(i)<=N;
   /* xep(skip,uuTien): uuTien = các thẻ ★! đã TRỄ, được xếp TRƯỚC từ bây giờ (anh chốt 21/12) */
   const xep=(skip,uuTien)=>{
-  let t=0; const plan={}, phan={}, rutKhe={};   /* rutKhe: số phút rút cho vừa khe (hạng 2,3,4) */
+  let t=0; const plan={}, phan={}, rutKhe={};
+  /* ★! CỐ ĐỊNH đã trễ: chạy liền từ bây giờ, giờ gốc gần bây giờ nhất trước. Gặp thẻ cố định HẠNG
+     THẤP HƠN thì ĐẨY LÙI thẻ đó (giữ đủ thời lượng), các thẻ sau dồn theo; gặp ★! cố định thì không
+     đụng, xếp ra sau nó (anh chốt 21/12). */
+  const doi={};
+  {
+    const F=items.filter(i=>!skip.has(i.id)&&!chen.has(i.id)&&q1CoDinhQua(i))
+      .sort((a,b)=>offOf(b.fx)-offOf(a.fx));
+    if(F.length){
+      const coDinhCon=i=>i.fx&&!isPlanCard(i)&&!skip.has(i.id)&&!q1CoDinhQua(i)&&!stOf(i.id)&&!(run&&run.id===i.id);
+      /* mọi thẻ cố định chưa qua hẳn giờ (kể cả đã tới giờ mà anh chưa bấm chạy) */
+      const fl=items.filter(i=>coDinhCon(i)&&offOf(i.fx)+mOf(i)>N).sort((a,b)=>offOf(a.fx)-offOf(b.fx));
+      let c=Math.round(N);
+      /* chỉ thẻ ĐANG CHẠY là giữ nguyên, chuỗi bắt đầu sau nó */
+      if(run&&!skip.has(run.id)) c=Math.max(c,Math.round(N)+Math.max(1,Math.round(remainSec()/60))+GAP);
+      const hang=[...F]; let k=0;
+      while(hang.length){
+        const x=hang.shift(), m=mOf(x);
+        while(k<fl.length&&c+m+GAP>offOf(fl[k].fx)){
+          const f=fl[k++];
+          if((f.q||4)===1) c=Math.max(c,offOf(f.fx)+mOf(f)+GAP);   /* ★! cố định: không đụng, xếp sau */
+          else hang.push(f);                                       /* hạng thấp hơn: đẩy lùi */
+        }
+        doi[x.id]={s:c,e:c+m}; c+=m+GAP;
+      }
+    }
+  }   /* rutKhe: số phút rút cho vừa khe (hạng 2,3,4) */
   /* khe trống sớm nhất trong ngày còn đủ chỗ cho m phút — không xếp vào quá khứ */
   const timKhe=(m,id)=>{
     const som=Math.max(0,Math.round(N)), cand=[som];
@@ -1238,8 +1264,9 @@ function schedule(items){
     }
     return -1;
   };
-  const used=items.filter(i=>i.fx&&!isPlanCard(i)&&!skip.has(i.id)&&!q1CoDinhQua(i))
-    .map(i=>({s:offOf(i.fx),e:offOf(i.fx)+mOf(i),id:i.id,cd:1}));
+  /* thẻ đã ✓/✗ thì không giữ chỗ nữa — xong rồi, nhường giờ cho việc khác */
+  const used=items.filter(i=>i.fx&&!isPlanCard(i)&&!skip.has(i.id)&&!stOf(i.id)&&(!q1CoDinhQua(i)||doi[i.id]))
+    .map(i=>doi[i.id]?{s:doi[i.id].s,e:doi[i.id].e,id:i.id,cd:1}:{s:offOf(i.fx),e:offOf(i.fx)+mOf(i),id:i.id,cd:1});
   /* giữ chỗ cho thẻ ĐANG CHẠY ngay từ đầu, để thẻ đứng trước nó trong danh sách còn biết mà tránh */
   if(run&&!skip.has(run.id)&&items.some(i=>i.id===run.id))
     used.push({s:Math.round(N),e:Math.round(N)+Math.max(1,Math.round(remainSec()/60)),id:run.id,cd:1});
@@ -1299,7 +1326,7 @@ function schedule(items){
       }
       en=st+m; used.push({s:st,e:en,id:i.id});
     }
-    else if(i.fx&&!q1CoDinhQua(i)){ st=offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; laKhoa=true;
+    else if(i.fx&&(!q1CoDinhQua(i)||doi[i.id])){ st=doi[i.id]?doi[i.id].s:offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; laKhoa=true;
     }
     else {
       st=t; if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER));
@@ -1332,7 +1359,7 @@ function schedule(items){
         if(k>=0){ st=k; en=st+m; }
       }
       /* thẻ đã ✓/✗ thì phần 2 không còn việc để làm -> KHÔNG giữ chỗ (dòng đó cũng không được vẽ) */
-      if(!(p1&&stOf(i.id))) used.push({s:st,e:en,id:i.id});
+      if(!stOf(i.id)) used.push({s:st,e:en,id:i.id});   /* thẻ đã ✓/✗: không giữ chỗ */
       /* con trỏ LUÔN tiến sau thẻ vừa xếp, nếu không thẻ kế sẽ bắt đầu trùng chỗ thẻ trước rồi bị văng đi.
          Khe trống phía trước đã có luật cắt sát khe lo. */
       t=Math.max(t,(p1?p1.e:en)+GAP);
@@ -1344,7 +1371,9 @@ function schedule(items){
     else   { plan[i.id]={st,en}; }
     /* thẻ xếp sau thẻ khoá trong danh sách thì phải nằm sau nó — kéo thả mới có tác dụng.
        Chỗ trống trước thẻ khoá do luật cắt sát khe lấp, không phải do đảo thứ tự. */
-    t=Math.max(t,(p1?p1.e:en)+GAP);
+    /* thẻ cố định bị dời: con trỏ thứ tự kéo vẫn tính theo GIỜ GỐC, để thẻ đứng dưới nó trong danh sách
+       không bị kéo ra tương lai theo (thẻ thường quá giờ thì vẫn ✗, không được đẩy) */
+    t=Math.max(t,((laKhoa&&doi[i.id])?offOf(i.fx)+m:(p1?p1.e:en))+GAP);
   }
   for(const id of chen){
     const i=items.find(x=>x.id===id);
@@ -1353,7 +1382,7 @@ function schedule(items){
     if(k<0) continue;                                  /* không có khe vừa -> không đặt */
     plan[i.id]={st:k,en:k+m}; used.push({s:k,e:k+m,id:i.id});
   }
-  return {plan,phan,rutKhe};
+  return {plan,phan,rutKhe,doi};
   };
   /* dựng nháp theo thứ tự kéo để biết thẻ ★! nào đã TRỄ, rồi dựng thật với các thẻ đó được ưu tiên */
   const buildPlan=(skip)=>{
@@ -1361,7 +1390,7 @@ function schedule(items){
     for(const i of items){
       if(skip.has(i.id)||chen.has(i.id)) continue;
       if((i.q||4)!==1||isPlanCard(i)||stOf(i.id)||(run&&run.id===i.id)) continue;
-      if(i.fx){ if(q1CoDinhQua(i)) U.add(i.id); continue; }   /* cố định: chỉ khi đã qua HẲN giờ */
+      if(i.fx) continue;                                         /* ★! cố định trễ: chuỗi đẩy lùi lo */
       const pl=tho.plan[i.id]; if(pl&&pl.st<N-1) U.add(i.id);   /* không cố định: giờ bắt đầu đã qua */
     }
     let P=U.size?xep(skip,U):tho;
@@ -1561,6 +1590,11 @@ function schedule(items){
       r.late=false; r.pushed=false; r.rank=-1;
       if(r.miss===2) r.miss=0;                      /* không còn khái niệm hết giờ trong ngày */
       if((r.i.q||4)===1&&!r.status&&r.en>N) r.miss=0;   /* ★! đã đẩy lên thì không gạch */
+      if(PL.doi&&PL.doi[r.i.id]&&r.i.fx) r.doi=1;       /* thẻ cố định đang không đứng đúng giờ */
+      if(r.status&&r.i.fx&&r.en>N){                    /* đã ✓/✗ trước giờ khoá: hiện ở lúc đánh dấu */
+        const rc=(state.rec&&state.rec.d===d10()&&state.rec.map)?state.rec.map[r.i.id]:null;
+        if(rc){ const e=Math.max(0,Math.min(N,Number(rc.e)||0)); r.en=e; r.st=Math.max(0,e-Number(r.i.m||0)); }
+      }
     }
   }
   {
@@ -1614,8 +1648,21 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='17.9';
+const APPVER='18.0';
 let lastPlanKey='';
+/* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
+   lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
+const daGiaoNen={};
+function nenLo(title){
+  try{
+    if(typeof document==='undefined'||document.visibilityState==='visible') return false;
+    if(!BR||!BR.plan2||!(state.voice&&state.voice.bg)) return false;
+    const now=Date.now();
+    for(const k in daGiaoNen){ const at=daGiaoNen[k];
+      if(k.split('|')[0]===title&&Math.abs(at-now)<=3*60000) return true; }
+  }catch(_){}
+  return false;
+}
 let curAudio=null, edgeFails=0, edgeOff=false;
 function setVStat(s){const el=document.getElementById('vStat');if(el)el.textContent=s;}
 async function gecToken(){
@@ -1765,9 +1812,12 @@ function dharmaWatch(){
     if(N>at+10){ continue; }                   /* quá 10 phút thì bỏ qua lượt đó */
     const txt=(D.lines[s.idx]||'').trim();
     if(!txt) continue;
-    LOG('INFO','☸ Đọc Lời Pháp đoạn #'+(s.idx+1)+' lúc '+hm(s.at));
-    speakRaw(txt);
-    if(BR&&BR.notify){try{BR.notify('Lời Pháp · đoạn '+(s.idx+1),txt.slice(0,140));}catch(_){}}
+    if(nenLo('Lời Pháp · đoạn '+(s.idx+1))){ LOG('INFO','☸ Lời Pháp đoạn #'+(s.idx+1)+' — app đang ẩn, dịch vụ nền đọc'); }
+    else{
+      LOG('INFO','☸ Đọc Lời Pháp đoạn #'+(s.idx+1)+' lúc '+hm(s.at));
+      speakRaw(txt);
+      if(BR&&BR.notify){try{BR.notify('Lời Pháp · đoạn '+(s.idx+1),txt.slice(0,140));}catch(_){}}
+    }
     lastDharma={idx:s.idx,t:hm(s.at)};
     renderDharma();
     break;
@@ -2008,25 +2058,32 @@ function clockWatch(){
   for(const r of schedule(visible())){
     const i=r.i;
     if(!i.fx||r.status) continue;
+    if(r.drop||Math.abs(r.st-offOf(i.fx))>0.5) continue;   /* bị dời / đẩy / gác: báo ở giờ mới như thẻ thường */
     if((state.fired.ids||[]).includes(i.id)) continue;
     const f=offOf(i.fx);
     /* cửa sổ cũ chỉ 2 phút — app ngủ qua 2 phút đó là mất luôn, không báo không cắt */
     if(N<f||N>=f+Math.max(2,Number(i.m)||2)) continue;
     const tre=Math.round(N-f);
     state.fired.ids.push(i.id);
+    /* trước đây chỉ ghi mã thẻ, vòng "tới giờ" bên dưới xem MỐC GIỜ nên đọc thêm lần nữa */
+    state.fired.at=state.fired.at||{}; state.fired.n=state.fired.n||{};
+    state.fired.at[i.id]=r.st; state.fired.n[i.id]=(state.fired.n[i.id]||0)+1;
+    const nenDoc1=nenLo('Tới giờ: '+i.t);
     if(run&&run.id===i.id){ save(); break; }
     if(run){
       const cu=state.items.find(x=>x.id===run.id);
       state.resume={id:run.id,name:cu?cu.t:''};
       LOG('INFO','🔒 '+HM(f)+' cắt ngang "'+(cu?cu.t:'')+'" → ưu tiên "'+i.t+'"'+(tre>2?' (phát hiện trễ '+tre+' phút)':''));
       stopRun(false);                                  /* tiến độ được lưu lại */
-      speak('interrupt',{ten:i.t,cu:cu?cu.t:'việc đang làm',luc:HM(f)});
+      if(nenDoc1) LOG('INFO','App đang ẩn — dịch vụ nền đã đọc mốc này, lớp web không đọc lại');
+      else speak('interrupt',{ten:i.t,cu:cu?cu.t:'việc đang làm',luc:HM(f)});
     }else{
       state.resume=null;
       LOG('INFO','🔒 Tới giờ cố định "'+i.t+'" ('+HM(f)+')'+(tre>2?' (phát hiện trễ '+tre+' phút)':''));
-      speak('due',{ten:i.t,luc:HM(f),gio:durVi(Number(i.m))});
+      if(nenDoc1) LOG('INFO','App đang ẩn — dịch vụ nền đã đọc mốc này, lớp web không đọc lại');
+      else speak('due',{ten:i.t,luc:HM(f),gio:durVi(Number(i.m))});
     }
-    if(BR&&BR.notify){try{BR.notify('🔒 Tới giờ cố định: '+i.t,HM(f)+' · '+i.m+' phút');}catch(_){}}
+    if(!nenDoc1&&BR&&BR.notify){try{BR.notify('🔒 Tới giờ cố định: '+i.t,HM(f)+' · '+i.m+' phút');}catch(_){}}
     save();
     /* KHÔNG tự vào việc nữa, dù đúng giờ — chỉ báo rồi chờ anh bấm ▶ */
     if(!run&&!stOf(i.id)){ pending=i.id; lastNag=Date.now(); }
@@ -2054,8 +2111,9 @@ function clockWatch(){
       state.fired.ids.push(key); save();
       const p2=r.part>=2, ten=p2?(r.i.t+' (phần còn lại)'):r.i.t, phut=p2?Math.round(r.en-r.st):Number(r.i.m);
       LOG('INFO',(p2?'↳ Làm tiếp "':'⏰ Tới giờ "')+r.i.t+'" ('+HM(r.st)+(p2?', còn '+phut+' phút':'')+')');
-      speak('due',{ten,luc:HM(r.st),gio:durVi(phut)});
-      if(BR&&BR.notify){try{BR.notify((p2?'Làm tiếp: ':'Tới giờ: ')+r.i.t,HM(r.st)+'–'+HM(r.en)+' · '+phut+' phút');}catch(_){}}
+      if(nenLo((p2?'Làm tiếp: ':'Tới giờ: ')+r.i.t)) LOG('INFO','App đang ẩn — dịch vụ nền đã đọc mốc này, lớp web không đọc lại');
+      else{ speak('due',{ten,luc:HM(r.st),gio:durVi(phut)});
+        if(BR&&BR.notify){try{BR.notify((p2?'Làm tiếp: ':'Tới giờ: ')+r.i.t,HM(r.st)+'–'+HM(r.en)+' · '+phut+' phút');}catch(_){}} }
       if(!run){pending=r.i.id;lastNag=Date.now();}
       break;
     }
@@ -2144,6 +2202,8 @@ function pushPlan(){
     }
     ev.sort((a,b)=>a.at-b.at);
     const V=state.voice||{}, gui=ev.slice(0,60), js=JSON.stringify(gui);
+    { const bo=Date.now()-3600000; for(const k in daGiaoNen) if(daGiaoNen[k]<bo) delete daGiaoNen[k];
+      if(V.bg) for(const e of gui) daGiaoNen[e.title+'|'+Math.round(e.at/60000)]=e.at; }
     const ten=run?((state.items.find(x=>x.id===run.id)||{t:''}).t):'';
     /* app đang hiện thì lớp web đọc, nền phải im — nếu không một mốc bị đọc HAI lần */
     const hienRa=(typeof document!=='undefined'&&document.visibilityState==='visible');

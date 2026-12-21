@@ -28,6 +28,9 @@ public class QuestService extends Service {
     public static final String CH_ALERT = "nhipngay";
     private static final int ID_FG = 1001;
     private static final String ACT_FIRE = "com.nhipngay.app.FIRE";
+    static final String ACT_NOTE = "com.nhipngay.app.NOTE";
+    /* moc da doc (gio|tieu de): lich gui lai van chua moc vua qua thi khong doc lan nua */
+    private final java.util.HashMap<String, Long> daDoc = new java.util.HashMap<>();
     private static final int RQ_BASE = 7000;
     private static final int MAX_ALARM = 48;
 
@@ -72,6 +75,12 @@ public class QuestService extends Service {
             fireOne(it.getIntExtra("idx", -1));
             return START_STICKY;
         }
+        if (it != null && ACT_NOTE.equals(it.getAction())) {
+            String t = it.getStringExtra("ntitle"), b = it.getStringExtra("nbody");
+            alert(t == null ? "Nhịp Ngày" : t, b == null ? "" : b, false);
+            MainActivity.log(this, "[" + gio() + "] NỀN   Thông báo \"" + t + "\" (không đọc, lịch nền giữ nguyên)");
+            return START_STICKY;
+        }
         if (it != null && it.hasExtra("events")) {
             questTitle = it.getStringExtra("title");
             vol = it.getFloatExtra("vol", 0.9f);
@@ -100,6 +109,7 @@ public class QuestService extends Service {
                 e.text = o.optString("text");
                 /* chi moc SANG THE MOI moi duoc bat sang man hinh */
                 e.wake = o.optBoolean("w", false);
+                if (daDoc.containsKey(e.at + "|" + e.title)) e.fired = true;
                 if (e.at > System.currentTimeMillis() - 60000) events.add(e);
             }
         } catch (Throwable ignored) { }
@@ -159,6 +169,12 @@ public class QuestService extends Service {
         Ev e = events.get(idx);
         if (e.fired) return;
         e.fired = true;
+        String khoa = e.at + "|" + e.title;
+        if (daDoc.containsKey(khoa)) return;
+        long bo = System.currentTimeMillis() - 6 * 3600000L;
+        java.util.Iterator<java.util.Map.Entry<String, Long>> itr = daDoc.entrySet().iterator();
+        while (itr.hasNext()) if (itr.next().getValue() < bo) itr.remove();
+        daDoc.put(khoa, e.at);
         /* app đang hiện thì lớp web đã đọc rồi — nền im để khỏi đọc hai lần */
         boolean doc = appOnTop ? false : Speaker.say(e.text, vol, rate, voice);
         if (!doc && !appOnTop && h != null) {                 /* bộ đọc chưa sẵn sàng: thử lại vài lần */
