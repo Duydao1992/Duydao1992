@@ -1696,7 +1696,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='18.3';
+const APPVER='18.4';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -1864,6 +1864,52 @@ function makeDharmaPlan(){
   LOG('INFO','Lời Pháp: đã xếp '+slots.length+'/'+n+' lượt đọc trong khung '+(D.from||'05:00')+'→'+(D.to||'21:00')
      +(slots.length<n?' (còn lại không tìm được khung giờ trống)':''));
 }
+/* Lịch đọc Lời Pháp được xếp từ đầu ngày, nhưng thẻ Tu hành sau đó còn bị đẩy/dời/chạy lệch giờ.
+   Anh dặn 21/12: đang trong giờ Tu hành thì KHÔNG đọc Lời Pháp; lượt nào đã lỡ rơi vào thì tự dời.
+   Gọi mỗi lần lịch được tính lại (pushPlan) và ngay trước khi đọc. */
+function dharmaSuaLich(R){
+  const D=state.dharma;
+  if(!D||!D.on||!D.plan||D.plan.d!==d10()) return 0;
+  const N=nowMin();
+  const ban=[];
+  for(const r of (R||schedule(visible()))){
+    if(r.i.k!=='tu'||r.drop) continue;
+    if(r.status&&!(run&&run.id===r.i.id)) continue;
+    if(r.en<=N) continue;
+    ban.push([Math.max(r.st,N),r.en,r.i.t]);
+  }
+  if(run&&!run.paused){ const i=state.items.find(x=>x.id===run.id);
+    if(i&&i.k==='tu'){ let con=60; try{ con=Math.max(1,Math.round(remainSec()/60)); }catch(_){}
+      ban.push([N,N+con,i.t]); } }
+  if(!ban.length) return 0;
+  const trung=t=>ban.find(([a,b])=>t>=a-2&&t<=b+2);
+  const from=toMin(D.from||'05:00'), to=toMin(D.to||'21:00');
+  const trongKhung=off=>{ const c=((DAYSTART+off)%1440+1440)%1440;
+    return to>from?(c>=from&&c<=to):(c>=from||c<=to); };
+  const ss=dSorted(); let doi=0;
+  for(const sl of ss){
+    if(sl.done) continue;
+    const t0=dOff(sl.at);
+    if(t0<N-11) continue;                       /* lượt vừa tới giờ (chưa đọc) cũng phải xét */
+    const vuong=trung(Math.max(t0,N)); if(!vuong) continue;
+    const khac=ss.filter(x=>x!==sl&&!x.done).map(x=>dOff(x.at));
+    let moi=-1;
+    for(let d=1; d<=1440 && moi<0; d++){
+      for(const t of [t0+d,t0-d]){
+        if(t<=N+1||t>=1440) continue;
+        if(!trongKhung(t)||trung(t)) continue;
+        if(khac.some(k=>Math.abs(k-t)<3)) continue;
+        moi=t; break;
+      }
+    }
+    const cu=hm(sl.at);
+    if(moi<0){ sl.done=true; sl.bo=1; LOG('INFO','☸ Lời Pháp: bỏ lượt '+cu+' (trùng giờ Tu hành "'+vuong[2]+'", không còn giờ trống trong khung)'); }
+    else{ sl.at=(DAYSTART+moi)%1440; LOG('INFO','☸ Lời Pháp: dời lượt '+cu+' → '+hm(sl.at)+' (trùng giờ Tu hành "'+vuong[2]+'")'); }
+    doi++;
+  }
+  if(doi) save();
+  return doi;
+}
 function dharmaWatch(){
   const D=state.dharma;
   if(!D||!D.on||!D.lines.length) return;
@@ -1873,6 +1919,8 @@ function dharmaWatch(){
     if(s.done) continue;
     const at=dOff(s.at);
     if(N<at) break;
+    /* tới lượt mà đang trong giờ Tu hành (vd đang chạy thẻ Tu hành lệch lịch) -> dời, không đọc */
+    if(N<=at+10){ try{ if(dharmaSuaLich()) { renderDharma(); pushPlan(); return; } }catch(_){} }
     s.done=true; save();
     if(N>at+10){ continue; }                   /* quá 10 phút thì bỏ qua lượt đó */
     const txt=(D.lines[s.idx]||'').trim();
@@ -2232,7 +2280,9 @@ function pushPlan(){
        nếu không, đang chạy mà chuyển sang app khác thì không còn gì để báo */
     {
       const base=dayStartMs();
-      for(const r of schedule(visible())){
+      const R0=schedule(visible());
+      try{ if(dharmaSuaLich(R0)) renderDharma(); }catch(e){ LOG('ERROR','Lời Pháp dời lịch lỗi: '+(e.message||e)); }
+      for(const r of R0){
         if(r.status) continue;
         if(run&&run.id===r.i.id) continue;
         const at=base+Math.round(r.st)*60000;
