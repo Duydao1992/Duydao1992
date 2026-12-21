@@ -1264,6 +1264,20 @@ function schedule(items){
     }
     return -1;
   };
+  /* khe MUỘN NHẤT (từ mốc 'tu' trở đi) vừa m phút — cho thẻ Lên Lịch: luôn phải nằm trong ngày,
+     và nằm càng gần cuối ngày càng tốt */
+  const timKheCuoi=(m,id,tu)=>{
+    const cand=[1440-m];
+    for(const b of used) if(b.id!==id) cand.push(b.s-GAP-m);
+    cand.sort((a,b)=>b-a);
+    for(const st of cand){
+      if(st<tu) break;
+      if(st+m>1440) continue;
+      if(used.some(b=>b.id!==id&&st<b.e+GAP&&st+m>b.s-GAP)) continue;
+      return st;
+    }
+    return -1;
+  };
   /* thẻ đã ✓/✗ thì không giữ chỗ nữa — xong rồi, nhường giờ cho việc khác */
   const used=items.filter(i=>i.fx&&!isPlanCard(i)&&!skip.has(i.id)&&!stOf(i.id)&&(!q1CoDinhQua(i)||doi[i.id]))
     .map(i=>doi[i.id]?{s:doi[i.id].s,e:doi[i.id].e,id:i.id,cd:1}:{s:offOf(i.fx),e:offOf(i.fx)+mOf(i),id:i.id,cd:1});
@@ -1356,6 +1370,13 @@ function schedule(items){
       /* xếp lố 24h mà trong ngày vẫn còn khe trống -> LÙI VÀO KHE, hơn là bị gác hẳn */
       if(en>1440&&!p1&&!stOf(i.id)&&!isPlanCard(i)){
         const k=timKhe(m,i.id);
+        if(k>=0){ st=k; en=st+m; }
+      }
+      /* thẻ Lên Lịch bị kéo xuống dưới thẻ chạm 22:00 (vd Ôm Vợ 21:00–22:00) thì con trỏ đã qua 24h:
+         trước đây nó văng ra 22:05 "quá 24h". Thẻ này BẮT BUỘC trong ngày -> lùi vào khe muộn nhất. */
+      if(en>1440&&!stOf(i.id)&&isPlanCard(i)){
+        let k=timKheCuoi(m,i.id,Math.max(Math.round(N),offOf(PLANAFTER)));
+        if(k<0) k=timKhe(m,i.id);
         if(k>=0){ st=k; en=st+m; }
       }
       /* thẻ đã ✓/✗ thì phần 2 không còn việc để làm -> KHÔNG giữ chỗ (dòng đó cũng không được vẽ) */
@@ -1648,7 +1669,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='18.0';
+const APPVER='18.1';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
