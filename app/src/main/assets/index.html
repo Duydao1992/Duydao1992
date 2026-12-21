@@ -1432,11 +1432,8 @@ function schedule(items){
         st=last.e+GAP;
       }
       en=st+m;
-      /* xếp lố 24h mà trong ngày vẫn còn khe trống -> LÙI VÀO KHE, hơn là bị gác hẳn */
-      if(en>1440&&!p1&&!stOf(i.id)&&!isPlanCard(i)){
-        const k=timKhe(m,i.id);
-        if(k>=0){ st=k; en=st+m; }
-      }
+      /* (đã bỏ 21/12) trước đây thẻ xếp lố 24h thì LÙI LÊN khe trống phía trên — nhảy lên trên các thẻ
+         anh kéo ở trên nó. Anh chốt: thẻ ở dưới CẤM tự lên trên, chỉ được đẩy xuống; lố thì rút/gác theo hạng. */
       /* thẻ Lên Lịch bị đẩy quá 22:00 (anh chốt 21/12): đưa LÊN khe trống SỚM NHẤT sau 16:00.
          Không có khe trống thì buildPlan chen nó vào, đẩy thẻ thường ra sau (trừ cố định, ★!). */
       if(en>1440&&!stOf(i.id)&&isPlanCard(i)){
@@ -1460,10 +1457,17 @@ function schedule(items){
        không bị kéo ra tương lai theo (thẻ thường quá giờ thì vẫn ✗, không được đẩy) */
     t=Math.max(t,((laKhoa&&doi[i.id])?offOf(i.fx)+m:(p1?p1.e:en))+GAP);
   }
-  for(const id of chen){
-    const i=items.find(x=>x.id===id);
-    if(!i||skip.has(i.id)) continue;
-    const m=mOf(i), k=timKhe(m,i.id);
+  /* thẻ trả lại vào khe trống: xét THEO THỨ TỰ ANH KÉO, và chỉ lấy khe nằm SAU mọi thẻ không cố định
+     đứng trên nó trong danh sách — không bao giờ nhảy lên trên thẻ anh xếp ở trên (anh chốt 21/12) */
+  for(let k0=0;k0<items.length;k0++){
+    const i=items[k0];
+    if(!chen.has(i.id)||skip.has(i.id)) continue;
+    let tu=0;
+    for(let k1=0;k1<k0;k1++){ const a=items[k1];
+      if(a.fx||isPlanCard(a)||skip.has(a.id)||stOf(a.id)) continue;
+      const e=Math.max(plan[a.id]?plan[a.id].en:0,...((phan[a.id]||[]).map(x=>x.en)));
+      if(e) tu=Math.max(tu,Math.round(e)+GAP); }
+    const m=mOf(i), k=timKhe(m,i.id,tu);
     if(k<0) continue;                                  /* không có khe vừa -> không đặt */
     plan[i.id]={st:k,en:k+m}; used.push({s:k,e:k+m,id:i.id});
   }
@@ -1574,6 +1578,15 @@ function schedule(items){
      đã gác thì không ai xét lại. Nay thử trả lại từng thẻ — hạng cao trước — rồi trả phút đã rút.
      Trả mà ngày tràn thêm (thiếu thêm phút hoặc thêm thẻ quá 24h) thì thôi, giữ như cũ. */
   {
+    /* thẻ id (không cố định) có bị xếp TRƯỚC một thẻ không cố định nằm TRÊN nó trong danh sách không? */
+    const viTriDS=new Map(items.map((i,k)=>[i.id,k]));
+    const nhayLen=id=>{
+      const me=items.find(x=>x.id===id); if(!me||me.fx||!PL.plan[id]) return false;
+      const s0=PL.plan[id].st;
+      return items.some(a=>viTriDS.get(a.id)<viTriDS.get(id)&&!a.fx&&!isPlanCard(a)&&!drop.has(a.id)&&!stOf(a.id)
+        &&PL.plan[a.id]&&PL.plan[a.id].st>s0+0.5);
+    };
+    const chenNhay=()=>[...chen].some(id=>nhayLen(id));   /* mọi thẻ đã chen đều phải giữ đúng thứ tự anh kéo */
     const tranSo=()=>items.filter(i=>!drop.has(i.id)&&PL.plan[i.id]&&endOf(PL,i.id)>1440.5).length;
     const khongTe=(m0,s0)=>posMin()<=m0&&tranSo()<=s0;
     const traThu=[...drop].map(id=>items.find(x=>x.id===id)).filter(i=>i&&canDrop(i))
@@ -1582,10 +1595,10 @@ function schedule(items){
       const m0=posMin(), s0=tranSo(), SAVE=PL;
       const conCho=()=>[...chen].every(id=>PL.plan[id]);   /* thẻ chen khe trước đó vẫn phải còn chỗ */
       drop.delete(c.id); PL=buildPlan(drop);
-      if(khongTe(m0,s0)&&conCho()) continue;           /* về đúng chỗ cũ được */
+      if(khongTe(m0,s0)&&conCho()&&!chenNhay()) continue;   /* về đúng chỗ cũ được */
       if(c.fx){ drop.add(c.id); PL=SAVE; continue; }   /* thẻ CỐ ĐỊNH chỉ về đúng giờ của nó, không chen khe */
       chen.add(c.id); PL=buildPlan(drop);              /* không thì chen vào khe trống */
-      if(conCho()&&khongTe(m0,s0)) continue;
+      if(conCho()&&khongTe(m0,s0)&&!chenNhay()) continue;   /* khe đó không được nằm trên thẻ anh xếp trên nó */
       chen.delete(c.id); drop.add(c.id); PL=SAVE;      /* cũng không được -> gác như cũ */
     }
     const daRut=Object.keys(trim).filter(id=>!drop.has(id)&&trim[id]>0)
@@ -1760,7 +1773,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='18.7';
+const APPVER='18.8';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
