@@ -38,6 +38,7 @@ public class QuestService extends Service {
     static final String ACT_TRA_LOI = "com.nhipngay.app.TRA_LOI";
     /* thẻ cố định hết giờ đang chờ anh chọn gia hạn / hủy — nhắc mỗi phút tới khi anh chọn */
     private String hoiCho = null, hoiTitle = "", hoiText = "";
+    private String lichCuoi = ""; private long lichGhiLuc = 0;
     private Runnable hoiLap = null;
 
     private boolean appOnTop = false;
@@ -101,10 +102,18 @@ public class QuestService extends Service {
             voice = it.getStringExtra("voice");
             if (voice == null) voice = "";
             appOnTop = it.getBooleanExtra("vis", false);
-            parse(it.getStringExtra("events"));
+            String evJs = it.getStringExtra("events");
+            parse(evJs);
             int dat = scheduleAlarms();       /* báo thức cấp hệ thống: kêu cả khi tắt màn hình */
-            MainActivity.log(this, "[" + gio() + "] NỀN   Nhận " + events.size()
-                    + " mốc · đặt " + dat + " báo thức hệ thống" + (canExact() ? "" : " (CHƯA có quyền báo thức chính xác)"));
+            /* App gửi lại lịch mỗi 20 giây (có lúc 5 lần trong 1 giây): trước đây mỗi lần đều ghi 1 dòng
+               "Nhận 37 mốc", lấp đầy nhật ký. Nay chỉ ghi khi lịch THẬT SỰ đổi, hoặc 30 phút một lần. */
+            String khoa = (evJs == null ? "" : evJs) + "|" + dat + "|" + canExact();
+            long bayGio = System.currentTimeMillis();
+            if (!khoa.equals(lichCuoi) || bayGio - lichGhiLuc > 30 * 60000L) {
+                lichCuoi = khoa; lichGhiLuc = bayGio;
+                MainActivity.log(this, "[" + gio() + "] NỀN   Nhận " + events.size()
+                        + " mốc · đặt " + dat + " báo thức hệ thống" + (canExact() ? "" : " (CHƯA có quyền báo thức chính xác)"));
+            }
             updateOngoing();
             taiSanEdge();
         }

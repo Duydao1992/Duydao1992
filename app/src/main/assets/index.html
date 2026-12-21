@@ -1144,7 +1144,7 @@ function logTuFile(){
   }
   return out;
 }
-let logPaintAt=0, logPaintHen=null;
+let logPaintAt=0, logPaintHen=null, logVeDay=true;
 function paintLog(){
   const box=document.getElementById('logBox'); if(!box) return;
   if(box.offsetParent===null) return;              /* ô đang đóng: khỏi đọc file */
@@ -1153,13 +1153,17 @@ function paintLog(){
   logPaintAt=now;
   const tuFile=logTuFile();
   const src=tuFile&&tuFile.length?tuFile:logs;
-  const list=src.filter(e=>logFilter==='all'||e.l!=='INFO').slice(-300).reverse();
+  /* Trước đây: chỉ 300 dòng, MỚI NHẤT Ở TRÊN. Dòng "[nền] Nhận 37 mốc" ghi 3–8 lần mỗi phút nên 300 dòng
+     chỉ phủ ~45 phút; kéo xuống cuối ô thấy 14:31 lúc 15:16 tưởng nhật ký ngừng (21/12).
+     Nay: theo thứ tự thời gian như file (mới nhất Ở DƯỚI CÙNG), tối đa 1500 dòng, mở ô là nhảy xuống dòng mới nhất. */
+  const list=src.filter(e=>logFilter==='all'||e.l!=='INFO').slice(-1500);
   const canhBao=(logSaved&&!logCut)?''
     :`<div class="e">⚠ Máy hết chỗ lưu nhật ký${logCut?' — đã phải bỏ '+logCut+' dòng cũ':''}. Bấm "Lưu file" để giữ lại phần đang có.</div>`;
-  const dauO=`<div class="i" style="opacity:.6">Cập nhật lúc ${stamp()} · ${tuFile&&tuFile.length?'đọc từ file nhật ký (có cả dòng [nền])':'bộ nhớ app'} · mới nhất ở trên</div>`;
-  const oDinh=box.scrollTop<8;
-  box.innerHTML=dauO+(list.length?canhBao+list.map(e=>`<div class="${e.l==='ERROR'?'e':e.l==='WARN'?'w':'i'}"><span class="t">[${e.t}]</span> ${esc(e.m)}</div>`).join(''):canhBao+'<div class="i">Chưa có dòng nào.</div>');
-  if(oDinh) box.scrollTop=0;
+  const dau=list.length?list[0].t:'', cuoiO=`<div class="i" style="opacity:.6">— cập nhật lúc ${stamp()} · ${list.length} dòng từ ${dau} · mới nhất ở DƯỚI CÙNG${tuFile&&tuFile.length?' · đọc từ file (có dòng [nền])':''} —</div>`;
+  const oDay=logVeDay||box.scrollHeight-box.scrollTop-box.clientHeight<40;   /* đang ở cuối thì giữ ở cuối */
+  box.innerHTML=(list.length?canhBao+list.map(e=>`<div class="${e.l==='ERROR'?'e':e.l==='WARN'?'w':'i'}"><span class="t">[${e.t}]</span> ${esc(e.m)}</div>`).join(''):canhBao+'<div class="i">Chưa có dòng nào.</div>')+cuoiO;
+  if(oDay) box.scrollTop=box.scrollHeight;
+  logVeDay=false;
   const a=document.getElementById('lgAll'),b=document.getElementById('lgErr');
   if(a){a.classList.toggle('on',logFilter==='all');b.classList.toggle('on',logFilter!=='all');}
 }
@@ -1756,7 +1760,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='18.6';
+const APPVER='18.7';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -3002,7 +3006,7 @@ function setTab(t){
   renderQuest();
   /* khoá dọc toàn app, riêng Theo dõi tuần cho xoay ngang để xem bảng rộng */
   if(BR&&BR.orient){try{BR.orient(t!=='habit');}catch(_){}}
-  if(t==='set'){ try{ logPaintAt=0; const bx=document.getElementById('logBox'); if(bx) bx.scrollTop=0; paintLog(); }catch(_){} }
+  if(t==='set'){ try{ logPaintAt=0; logVeDay=true; paintLog(); }catch(_){} }
   if(location.hash.slice(1)!==t) history.replaceState(null,'','#'+t);
 }
 document.querySelectorAll('[role=tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
@@ -3213,7 +3217,7 @@ document.getElementById('addPlan').addEventListener('click',()=>{
   render();});
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='hidden'){ try{ pushPlan(); }catch(e){} }
-  else { try{ clockWatch(); pushPlan(); }catch(e){} try{ logPaintAt=0; paintLog(); }catch(e){} }
+  else { try{ clockWatch(); pushPlan(); }catch(e){} try{ logPaintAt=0; logVeDay=true; paintLog(); }catch(e){} }
 });
 /* app đang mở ở tab Cài đặt: cứ 10 giây đọc lại file để thấy dòng [nền] mới */
 setInterval(()=>{ try{ paintLog(); }catch(e){} },10000);
@@ -3622,7 +3626,7 @@ function makeAccordions(){
       const o=!sec.classList.contains('open');
       sec.classList.toggle('open',o);
       open[idx]=o; try{localStorage.setItem('nhipngay.acc',JSON.stringify(open));}catch(_){}
-      if(o&&sec.querySelector('#logBox')){ logPaintAt=0; const bx=document.getElementById('logBox'); bx.scrollTop=0; paintLog(); }
+      if(o&&sec.querySelector('#logBox')){ logPaintAt=0; logVeDay=true; paintLog(); }
     });
   });
 }
@@ -3672,8 +3676,8 @@ document.getElementById('msgReset').addEventListener('click',e=>{
   const b=e.target;
   if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Chắc chưa? Chạm lại để khôi phục';return;}
   state.msg={};b.dataset.ok='0';b.textContent='Khôi phục toàn bộ câu mặc định';paintMsgs();save();});
-document.getElementById('lgAll').addEventListener('click',()=>{logFilter='all';paintLog();});
-document.getElementById('lgErr').addEventListener('click',()=>{logFilter='err';paintLog();});
+document.getElementById('lgAll').addEventListener('click',()=>{logFilter='all';logPaintAt=0;logVeDay=true;paintLog();});
+document.getElementById('lgErr').addEventListener('click',()=>{logFilter='err';logPaintAt=0;logVeDay=true;paintLog();});
 document.getElementById('lgClear').addEventListener('click',e=>{
   const b=e.target;
   if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Chạm lại';return;}

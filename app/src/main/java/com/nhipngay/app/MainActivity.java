@@ -59,23 +59,24 @@ public class MainActivity extends AppCompatActivity {
     static synchronized void log(Context c, String line) {
         try {
             File f = logFile(c);
-            FileOutputStream out = new FileOutputStream(f, true);
-            out.write((line + "\n").getBytes(Charset.forName("UTF-8")));
-            out.close();
-        } catch (Throwable ignored) { }
-    }
-
-    private synchronized void writeLog(String line) {
-        try {
-            File f = logFile();
+            /* quá 512 KB: GIỮ 256 KB mới nhất (trước đây xoá trắng cả file, mất hết nhật ký) */
             if (f.exists() && f.length() > MAX_LOG) {
-                RandomAccessFile raf = new RandomAccessFile(f, "rw"); raf.setLength(0); raf.close();
+                long giu = MAX_LOG / 2;
+                byte[] b = new byte[(int) giu];
+                RandomAccessFile ra = new RandomAccessFile(f, "r");
+                ra.seek(f.length() - giu); ra.readFully(b); ra.close();
+                int nl = 0; while (nl < b.length && b[nl] != '\n') nl++;
+                FileOutputStream w = new FileOutputStream(f, false);
+                if (nl + 1 < b.length) w.write(b, nl + 1, b.length - nl - 1);
+                w.close();
             }
             FileOutputStream out = new FileOutputStream(f, true);
             out.write((line + "\n").getBytes(Charset.forName("UTF-8")));
             out.close();
         } catch (Throwable ignored) { }
     }
+
+    private void writeLog(String line) { log(this, line); }   /* một chỗ ghi duy nhất, một khoá */
 
     private File writeTo(String name, String text) throws Exception {
         File dir = getExternalFilesDir(null);
