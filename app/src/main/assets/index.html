@@ -903,7 +903,7 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 #ghBox .ghR{display:flex;gap:8px;margin-bottom:10px}
 #ghBox button{flex:1;min-height:52px;border-radius:14px;font-size:17px;font-weight:700;border:1px solid #2b3442;background:#1d2430;color:#e8edf3}
 #ghBox button.ok{background:#173b24;border-color:#2f8a4c;color:#7ff0a3}
-#ghBox button.no{width:100%;background:#3a1717;border-color:#a83a3a;color:#ff9b9b}
+#ghBox button.no{background:#3a1717;border-color:#a83a3a;color:#ff9b9b}
 .focus{position:fixed;inset:0;z-index:70;background:#0a0d12;display:none;flex-direction:column;align-items:center;justify-content:center;padding:28px 22px calc(28px + env(safe-area-inset-bottom));text-align:center}
 .focus.on{display:flex}
 .fexit{position:absolute;top:calc(16px + env(safe-area-inset-top));right:16px;background:var(--s2);border:1px solid var(--bd);color:var(--mu);border-radius:999px;padding:9px 15px;font-size:12.5px;font-weight:600}
@@ -1756,7 +1756,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='18.5';
+const APPVER='18.6';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -2170,7 +2170,8 @@ function finishItem(id,how){
     else if(!nx) speak('done',{ten:i.t,nghi:GAP,tiep:'việc còn lại'});
     else if(nx.i.fx) speak('doneFixed',{ten:i.t,tiep:nx.i.t,luc:nx.i.fx});
     else speak('done',{ten:i.t,nghi:GAP,tiep:nx.i.t});
-    if(wasLate) setTimeout(()=>speak('late',{ten:i.t,luc:i.fx||HM(r.st)}),600);
+    /* câu "đã trễ, em đẩy các nhiệm vụ phía sau" không còn đúng: thẻ cố định không đẩy thẻ nào nữa
+       (anh chốt 21/12 — quá giờ thì hỏi gia hạn/hủy/hoàn thành) */
   }else{
     LOG('INFO','✗ Huỷ "'+i.t+'"');
     speak('cancel',{ten:i.t});
@@ -2249,7 +2250,8 @@ function ghVe(){
   box.innerHTML=`<div class="ghIn"><div class="ghT">⏰ Hết giờ: ${esc(i.t)}</div>
     <div class="ghS">Khung giờ cố định đã hết lúc ${HM(ghDang.E)}.${ghOf(i.id)?' Đã gia hạn '+ghOf(i.id)+' phút.':''}<br>Anh muốn gia hạn thêm hay hủy thẻ này?</div>
     ${con>0?`<div class="ghR">${nut}</div>`:'<div class="ghS">Đã gia hạn đủ 15 phút — không gia hạn thêm được.</div>'}
-    <button class="no" data-gh="huy" type="button">✗ Hủy thẻ này</button></div>`;
+    <div class="ghR"><button class="ok" data-gh="xong" type="button">✓ Đã hoàn thành</button>
+    <button class="no" data-gh="huy" type="button">✗ Hủy thẻ này</button></div></div>`;
   box.querySelectorAll('[data-gh]').forEach(b=>b.addEventListener('click',()=>ghChon(b.dataset.gh)));
 }
 function ghChon(v){
@@ -2257,11 +2259,15 @@ function ghChon(v){
   const {i,E}=ghDang;
   state.ghHoi=(state.ghHoi&&state.ghHoi.d===d10())?state.ghHoi:{d:d10(),map:{}};
   state.ghHoi.map[i.id]=E;
-  if(v==='huy'){
-    LOG('INFO','⏰ Hết giờ "'+i.t+'" → anh chọn HỦY');
-    if(run&&run.id===i.id){ ghDang=null; ghVe(); finishItem(i.id,'cancel'); }
-    else{ (state.hist[d10()]=state.hist[d10()]||{})[i.id]='cancel'; if(pending===i.id) pending=null;
-      speak('cancel',{ten:i.t}); }
+  if(v==='huy'||v==='xong'){
+    const how=v==='xong'?'done':'cancel';
+    LOG('INFO','⏰ Hết giờ "'+i.t+'" → anh chọn '+(how==='done'?'ĐÃ HOÀN THÀNH':'HỦY'));
+    if(pending===i.id) pending=null;
+    if(!run||run.id===i.id){ ghDang=null; ghVe(); finishItem(i.id,how); }
+    else{ /* đang chạy thẻ khác: chỉ ghi trạng thái, không đụng thẻ đang chạy */
+      (state.hist[d10()]=state.hist[d10()]||{})[i.id]=how;
+      state.rec.map[i.id]={s:Math.max(0,E-Number(i.m)-ghOf(i.id)),e:E};
+      if(how==='done') speakRaw('Em đã ghi '+i.t+' là hoàn thành nha anh.'); else speak('cancel',{ten:i.t}); }
   }else{
     const x=Math.min(Number(v)||0,GH_MAX-ghOf(i.id));
     state.gh=(state.gh&&state.gh.d===d10())?state.gh:{d:d10(),map:{}};
