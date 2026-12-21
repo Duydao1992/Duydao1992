@@ -34,7 +34,11 @@ public class QuestService extends Service {
     private static final int RQ_BASE = 7000;
     private static final int MAX_ALARM = 48;
 
-    static class Ev { long at; String title; String text; boolean fired; boolean wake; }
+    static class Ev { long at; String title; String text; boolean fired; boolean wake; String hoi; }
+    static final String ACT_TRA_LOI = "com.nhipngay.app.TRA_LOI";
+    /* thẻ cố định hết giờ đang chờ anh chọn gia hạn / hủy — nhắc mỗi phút tới khi anh chọn */
+    private String hoiCho = null, hoiTitle = "", hoiText = "";
+    private Runnable hoiLap = null;
 
     private boolean appOnTop = false;
     private final List<Ev> events = new ArrayList<>();
@@ -73,6 +77,15 @@ public class QuestService extends Service {
     @Override public int onStartCommand(Intent it, int flags, int startId) {
         if (it != null && ACT_FIRE.equals(it.getAction())) {
             fireOne(it.getIntExtra("idx", -1));
+            return START_STICKY;
+        }
+        if (it != null && ACT_TRA_LOI.equals(it.getAction())) {
+            String id = it.getStringExtra("id");
+            if (hoiCho != null && (id == null || id.equals(hoiCho))) {
+                hoiCho = null;
+                if (hoiLap != null && h != null) h.removeCallbacks(hoiLap);
+                MainActivity.log(this, "[" + gio() + "] NỀN   Anh đã trả lời câu hỏi gia hạn — thôi nhắc");
+            }
             return START_STICKY;
         }
         if (it != null && ACT_NOTE.equals(it.getAction())) {
@@ -128,6 +141,7 @@ public class QuestService extends Service {
                 e.text = o.optString("text");
                 /* chi moc SANG THE MOI moi duoc bat sang man hinh */
                 e.wake = o.optBoolean("w", false);
+                e.hoi = o.has("hoi") ? o.optString("hoi", null) : null;
                 if (daDoc.containsKey(e.at + "|" + e.title)) e.fired = true;
                 if (e.at > System.currentTimeMillis() - 60000) events.add(e);
             }
@@ -195,6 +209,7 @@ public class QuestService extends Service {
         while (itr.hasNext()) if (itr.next().getValue() < bo) itr.remove();
         daDoc.put(khoa, e.at);
         /* app đang hiện thì lớp web đã đọc rồi — nền im để khỏi đọc hai lần */
+        if (e.hoi != null) { batDauHoi(e); updateOngoing(); return; }
         final boolean dungEdge = !appOnTop && "edge".equals(engine());
         if (dungEdge) {
             final String tieuDe = e.title;
@@ -218,6 +233,36 @@ public class QuestService extends Service {
                 + " · loa báo thức " + Speaker.alarmVolPct() + "%");
         alert(e.title == null ? "Nhịp Ngày" : e.title, e.text, e.wake);
         updateOngoing();
+    }
+
+    /** Hỏi gia hạn: bật màn hình, mở app đè lên app khác, đọc câu hỏi; lặp mỗi phút tới khi anh chọn. */
+    private void batDauHoi(Ev e) {
+        hoiCho = e.hoi; hoiTitle = e.title == null ? "Nhịp Ngày" : e.title; hoiText = e.text == null ? "" : e.text;
+        MainActivity.log(this, "[" + gio() + "] NỀN   " + hoiTitle + " · hỏi gia hạn / hủy, nhắc mỗi phút tới khi anh chọn");
+        if (hoiLap != null && h != null) h.removeCallbacks(hoiLap);
+        hoiLap = new Runnable() { @Override public void run() {
+            if (hoiCho == null) return;
+            if (!appOnTop) {
+                moApp();
+                alert(hoiTitle, hoiText, true);
+                if ("edge".equals(engine()))
+                    Speaker.sayEdge(QuestService.this, hoiText, edgeVoice(), vol, rate, voice, true, 8000, null);
+                else Speaker.say(hoiText, vol, rate, voice);
+            }
+            if (h != null) h.postDelayed(this, 60000L);
+        } };
+        if (h != null) h.post(hoiLap);
+    }
+
+    /** Mở app lên trên cùng (cần quyền "hiện đè lên app khác"; không có thì dựa vào thông báo toàn màn hình). */
+    private void moApp() {
+        try {
+            Intent a = new Intent(this, MainActivity.class);
+            a.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(a);
+        } catch (Throwable t) {
+            MainActivity.log(this, "[" + gio() + "] NỀN   Không mở được app đè lên (" + t.getClass().getSimpleName() + ") — dùng thông báo toàn màn hình");
+        }
     }
 
     private static String gio() {

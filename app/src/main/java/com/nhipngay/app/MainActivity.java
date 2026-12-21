@@ -220,6 +220,24 @@ public class MainActivity extends AppCompatActivity {
             return true;
         }
         @JavascriptInterface public void edgeReset() { Speaker.edgeThuLai(); }
+        @JavascriptInterface public void daTraLoi(String id) {
+            Intent it = new Intent(MainActivity.this, QuestService.class);
+            it.setAction(QuestService.ACT_TRA_LOI);
+            it.putExtra("id", id);
+            startSvc(it);
+        }
+        @JavascriptInterface public void askOverlay() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+                        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:" + getPackageName())));
+                } catch (Throwable t) {
+                    try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName()))); } catch (Throwable ignored) { }
+                }
+            } });
+        }
         @JavascriptInterface public void voiceCfg(String engine, String edgeVoice) {
             getSharedPreferences("nhipngay_voice", MODE_PRIVATE).edit()
                 .putString("engine", engine == null ? "device" : engine)
