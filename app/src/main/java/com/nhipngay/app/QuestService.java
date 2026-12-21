@@ -93,8 +93,27 @@ public class QuestService extends Service {
             MainActivity.log(this, "[" + gio() + "] NỀN   Nhận " + events.size()
                     + " mốc · đặt " + dat + " báo thức hệ thống" + (canExact() ? "" : " (CHƯA có quyền báo thức chính xác)"));
             updateOngoing();
+            taiSanEdge();
         }
         return START_STICKY;
+    }
+
+    /* cấu hình giọng do app lưu (Edge hay giọng máy) */
+    private String engine() {
+        return getSharedPreferences("nhipngay_voice", MODE_PRIVATE).getString("engine", "device");
+    }
+    private String edgeVoice() {
+        return getSharedPreferences("nhipngay_voice", MODE_PRIVATE).getString("edgeVoice", "vi-VN-HoaiMyNeural");
+    }
+    /** Tải sẵn tiếng Edge cho 2 mốc sắp tới trong 40 phút, để tới giờ đọc ngay. */
+    private void taiSanEdge() {
+        if (!"edge".equals(engine())) return;
+        long now = System.currentTimeMillis(); int n = 0;
+        for (Ev e : events) {
+            if (e.fired || e.at < now || e.at > now + 40 * 60000L || e.text == null) continue;
+            Speaker.taiSan(e.text, edgeVoice(), rate);
+            if (++n >= 2) break;
+        }
     }
 
     private void parse(String json) {
@@ -176,7 +195,17 @@ public class QuestService extends Service {
         while (itr.hasNext()) if (itr.next().getValue() < bo) itr.remove();
         daDoc.put(khoa, e.at);
         /* app đang hiện thì lớp web đã đọc rồi — nền im để khỏi đọc hai lần */
-        boolean doc = appOnTop ? false : Speaker.say(e.text, vol, rate, voice);
+        final boolean dungEdge = !appOnTop && "edge".equals(engine());
+        if (dungEdge) {
+            final String tieuDe = e.title;
+            Speaker.sayEdge(this, e.text, edgeVoice(), vol, rate, voice, true, 8000, new Speaker.KetQua() {
+                @Override public void xong(boolean ok, String loi) {
+                    MainActivity.log(QuestService.this, "[" + gio() + "] NỀN   \"" + tieuDe + "\" · "
+                            + (ok ? "đã đọc bằng Edge (" + edgeVoice() + ")" : "Edge lỗi (" + loi + ") → đọc giọng máy"));
+                }
+            });
+        }
+        boolean doc = appOnTop ? false : (dungEdge || Speaker.say(e.text, vol, rate, voice));
         if (!doc && !appOnTop && h != null) {                 /* bộ đọc chưa sẵn sàng: thử lại vài lần */
             final String tx = e.text;
             for (int k = 1; k <= 3; k++) h.postDelayed(new Runnable() {

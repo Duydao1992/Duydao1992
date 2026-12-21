@@ -206,6 +206,26 @@ public class MainActivity extends AppCompatActivity {
             return Speaker.say(text, (float) vol, (float) rate, voice);
         }
         @JavascriptInterface public String voices() { return Speaker.voicesJson(); }
+        /** Giọng Edge đọc từ phía Java (WebView không còn kết nối được tới máy chủ Edge).
+            Xong gọi lại JS: edgeKetQua(id, ok, loi). Không tự chuyển giọng máy — để JS quyết. */
+        @JavascriptInterface public boolean edgeSpeak(final String id, String text, String voice, double rate, double vol) {
+            Speaker.sayEdge(MainActivity.this, text, voice, (float) vol, (float) rate, ttsVoice, false, 8000,
+                new Speaker.KetQua() { @Override public void xong(final boolean ok, final String loi) {
+                    runOnUiThread(new Runnable() { @Override public void run() {
+                        try {
+                            web.evaluateJavascript("window.edgeKetQua&&edgeKetQua(" + q(id) + "," + ok + "," + q(loi) + ")", null);
+                        } catch (Throwable ignored) { }
+                    } });
+                } });
+            return true;
+        }
+        @JavascriptInterface public void edgeReset() { Speaker.edgeThuLai(); }
+        @JavascriptInterface public void voiceCfg(String engine, String edgeVoice) {
+            getSharedPreferences("nhipngay_voice", MODE_PRIVATE).edit()
+                .putString("engine", engine == null ? "device" : engine)
+                .putString("edgeVoice", edgeVoice == null || edgeVoice.isEmpty() ? "vi-VN-HoaiMyNeural" : edgeVoice)
+                .apply();
+        }
         @JavascriptInterface public int alarmVol() { return Speaker.alarmVolPct(); }
         @JavascriptInterface public void openSound() {
             runOnUiThread(new Runnable() { @Override public void run() {

@@ -70,6 +70,97 @@ public class Speaker {
         }
     }
 
+    // ---------------------------------------------------------------- giọng Edge (MP3 từ EdgeTts)
+    private static android.media.MediaPlayer mp;
+    private static final java.util.concurrent.ExecutorService EDGE =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static int edgeLoiLienTiep = 0;
+    private static long edgeTatToi = 0;           /* lỗi 2 lần liền: tạm dùng giọng máy 1 giờ */
+    static volatile String edgeLoiCuoi = "";
+
+    public interface KetQua { void xong(boolean edgeOk, String loi); }
+
+    public static synchronized void edgeThuLai() { edgeLoiLienTiep = 0; edgeTatToi = 0; }
+
+    /** Phát MP3 qua LOA BÁO THỨC (giống giọng máy). */
+    static synchronized boolean playMp3(Context ctx, byte[] mp3, float vol) {
+        try {
+            java.io.File f = new java.io.File(ctx.getCacheDir(), "edge_" + System.nanoTime() + ".mp3");
+            java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+            o.write(mp3); o.close();
+            if (mp != null) { try { mp.stop(); } catch (Throwable ignored) { } try { mp.release(); } catch (Throwable ignored) { } mp = null; }
+            try { if (tts != null) tts.stop(); } catch (Throwable ignored) { }
+            final android.media.MediaPlayer p = new android.media.MediaPlayer();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                p.setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            } else {
+                p.setAudioStreamType(AudioManager.STREAM_ALARM);
+            }
+            p.setDataSource(f.getAbsolutePath());
+            float v = Math.max(0.05f, Math.min(1f, vol));
+            p.setVolume(v, v);
+            final java.io.File ff = f;
+            p.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
+                @Override public void onCompletion(android.media.MediaPlayer m) {
+                    try { ff.delete(); } catch (Throwable ignored) { }
+                }
+            });
+            p.prepare();
+            grabFocus();
+            p.start();
+            mp = p;
+            return true;
+        } catch (Throwable t) {
+            edgeLoiCuoi = "Phát MP3 lỗi: " + t.getClass().getSimpleName();
+            return false;
+        }
+    }
+
+    /**
+     * Đọc bằng Edge (chạy luồng riêng, chờ mạng tối đa timeoutMs). Không được thì:
+     * - fallback=true: tự đọc bằng giọng máy (dùng cho dịch vụ nền);
+     * - fallback=false: chỉ báo lại, để lớp web tự chuyển giọng máy.
+     */
+    public static void sayEdge(final Context ctx, final String text, final String edgeVoice,
+                               final float vol, final float rate, final String devVoice,
+                               final boolean fallback, final int timeoutMs, final KetQua kq) {
+        synchronized (Speaker.class) {
+            if (edgeTatToi > System.currentTimeMillis()) {
+                String l = "Edge đang tạm tắt (lỗi gần nhất: " + edgeLoiCuoi + ")";
+                if (fallback) say(text, vol, rate, devVoice);
+                if (kq != null) kq.xong(false, l);
+                return;
+            }
+        }
+        EDGE.execute(new Runnable() { @Override public void run() {
+            String loi = null;
+            try {
+                byte[] mp3 = EdgeTts.synth(text, edgeVoice, rate, timeoutMs);
+                if (!playMp3(ctx, mp3, vol)) loi = edgeLoiCuoi;
+            } catch (Throwable t) {
+                loi = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+            }
+            synchronized (Speaker.class) {
+                if (loi == null) { edgeLoiLienTiep = 0; }
+                else {
+                    edgeLoiCuoi = loi;
+                    if (++edgeLoiLienTiep >= 2) edgeTatToi = System.currentTimeMillis() + 3600000L;
+                }
+            }
+            if (loi != null && fallback) say(text, vol, rate, devVoice);
+            if (kq != null) kq.xong(loi == null, loi == null ? "" : loi);
+        } });
+    }
+
+    /** Tải sẵn tiếng Edge cho câu sắp đọc (vào bộ đệm), để tới giờ đọc ngay không chờ mạng. */
+    public static void taiSan(final String text, final String edgeVoice, final float rate) {
+        EDGE.execute(new Runnable() { @Override public void run() {
+            try { EdgeTts.synth(text, edgeVoice, rate, 8000); } catch (Throwable ignored) { }
+        } });
+    }
+
     /** Mượn quyền phát tiếng để nhạc đang nghe tự nhỏ lại trong lúc đọc. */
     private static void grabFocus() {
         if (am == null) return;

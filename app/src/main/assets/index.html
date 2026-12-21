@@ -1696,7 +1696,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='18.2';
+const APPVER='18.3';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -1724,7 +1724,20 @@ function ssmlFor(text){
   const safe=text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   return `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='vi-VN'><voice name='${state.voice.edgeVoice}'><prosody pitch='+0Hz' rate='${rate>=0?'+':''}${rate}%' volume='+0%'>${safe}</prosody></voice></speak>`;
 }
+/* Máy chủ Edge nay đòi header mà WebView không đặt được (log 21/12: "Edge lỗi
+   (WebSocketConnectionClosedException)" ngay lập tức). Trong app thì nhờ Java gọi Edge. */
+const edgeCho={};
+window.edgeKetQua=function(id,ok,loi){ const c=edgeCho[id]; if(!c) return; delete edgeCho[id]; clearTimeout(c.t);
+  ok?c.res():c.rej(new Error(loi||'Edge lỗi')); };
 function edgeSpeak(text){
+  if(BR&&BR.edgeSpeak){
+    return new Promise((res,rej)=>{
+      const id='e'+Date.now()+Math.random().toString(36).slice(2,6);
+      edgeCho[id]={res,rej,t:setTimeout(()=>{ if(edgeCho[id]){ delete edgeCho[id]; rej(new Error('Timeout')); } },10000)};
+      try{ BR.edgeSpeak(id,text,state.voice.edgeVoice||'vi-VN-HoaiMyNeural',Number(state.voice.rate)||1,Number(state.voice.vol)||0.9); }
+      catch(e){ clearTimeout(edgeCho[id].t); delete edgeCho[id]; rej(e); }
+    });
+  }
   return new Promise(async(resolve,reject)=>{
     let ws,done=false;
     const fail=e=>{if(done)return;done=true;try{ws&&ws.close();}catch(_){}reject(e);};
@@ -2259,6 +2272,7 @@ function pushPlan(){
     const ten=run?((state.items.find(x=>x.id===run.id)||{t:''}).t):'';
     /* app đang hiện thì lớp web đọc, nền phải im — nếu không một mốc bị đọc HAI lần */
     const hienRa=(typeof document!=='undefined'&&document.visibilityState==='visible');
+    if(BR.voiceCfg){ try{ BR.voiceCfg(V.engine==='edge'?'edge':'device',V.edgeVoice||'vi-VN-HoaiMyNeural'); }catch(_){} }
     if(BR.plan2) BR.plan2(js,ten,!!V.bg,Number(V.vol)||0.9,Number(V.rate)||1,V.devVoice||'',hienRa);
     else BR.plan(js,ten,!!V.bg);
     const moc=gui[0], ky=gui.length+'|'+(moc?Math.round(moc.at/60000)+'|'+moc.title:'');
@@ -3366,7 +3380,8 @@ document.getElementById('bgOn').addEventListener('click',()=>{state.voice.bg=!st
 document.getElementById('keepOn').addEventListener('click',()=>{state.voice.keepOn=!state.voice.keepOn;paintVoice();save();
   if(BR&&BR.keepAwake){try{BR.keepAwake(!!(state.voice.keepOn&&focusOn));}catch(_){}}
   LOG('INFO','Giữ màn hình sáng khi làm việc: '+(state.voice.keepOn?'BẬT':'TẮT'));});
-document.getElementById('vEdge').addEventListener('click',()=>{state.voice.engine='edge';edgeFails=0;edgeOff=false;state.voice.edgeOffAt=0;paintVoice();save();});
+document.getElementById('vEdge').addEventListener('click',()=>{state.voice.engine='edge';edgeFails=0;edgeOff=false;state.voice.edgeOffAt=0;
+  if(BR&&BR.edgeReset){try{BR.edgeReset();}catch(_){}} paintVoice();save();});
 document.getElementById('vDev').addEventListener('click',()=>{state.voice.engine='device';paintVoice();save();});
 document.getElementById('vEdgeVoice').addEventListener('change',e=>{state.voice.edgeVoice=e.target.value;save();});
 document.getElementById('vDevVoice').addEventListener('change',e=>{state.voice.devVoice=e.target.value;save();});
@@ -3380,6 +3395,7 @@ document.getElementById('vRate').addEventListener('input',e=>{
   document.getElementById('vRateN').textContent=state.voice.rate.toFixed(1)+'×';save();});
 document.getElementById('vTest').addEventListener('click',()=>{
   edgeFails=0; edgeOff=false; state.voice.edgeOffAt=0; setVStat('Đang thử…');
+  if(BR&&BR.edgeReset){try{BR.edgeReset();}catch(_){}}
   speak('start',{ten:'Thiền buổi sáng',gio:'45 phút'});});
 
 function perm(fn,name){
