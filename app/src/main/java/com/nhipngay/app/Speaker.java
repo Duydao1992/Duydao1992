@@ -21,10 +21,17 @@ public class Speaker {
     private static String pVoice = "";
     private static AudioManager am;
     private static Object focusReq;          /* AudioFocusRequest trên API 26+ */
+    private static Context appCtx;
+    private static String nhanCuoi = "";       /* câu vừa giao cho bộ đọc — để ghi nhật ký đọc xong/lỗi */
+    private static void ghi(String s) {
+        try { if (appCtx != null) MainActivity.log(appCtx, "[" + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+                .format(new java.util.Date()) + "] NỀN   " + s); } catch (Throwable ignored) { }
+    }
 
     public static synchronized void init(Context ctx) {
         if (tts != null) return;
         final Context app = ctx.getApplicationContext();
+        appCtx = app;
         try { am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE); } catch (Throwable ignored) { }
         tts = new TextToSpeech(app, new TextToSpeech.OnInitListener() {
             @Override public void onInit(int status) {
@@ -41,7 +48,19 @@ public class Speaker {
                                     .build());
                         }
                     } catch (Throwable ignored) { }
+                    /* ghi lại bộ đọc CÓ đọc thật hay không (trước đây chỉ ghi "đọc: CÓ" lúc giao việc) */
+                    try {
+                        tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                            @Override public void onStart(String id) { if (id != null && id.startsWith("nen")) ghi("Giọng máy BẮT ĐẦU đọc: " + nhanCuoi); }
+                            @Override public void onDone(String id) { if (id != null && id.startsWith("nen")) ghi("Giọng máy đọc XONG"); }
+                            @Override public void onError(String id) { if (id != null && id.startsWith("nen")) ghi("Giọng máy LỖI khi đọc: " + nhanCuoi); }
+                            @Override public void onError(String id, int code) { if (id != null && id.startsWith("nen")) ghi("Giọng máy LỖI " + code + " khi đọc: " + nhanCuoi); }
+                        });
+                    } catch (Throwable ignored) { }
+                    ghi("Bộ đọc giọng máy đã sẵn sàng");
                     if (pending != null) { String p = pending; pending = null; say(p, pVol, pRate, pVoice); }
+                } else {
+                    ghi("Bộ đọc giọng máy KHÔNG khởi động được (mã " + status + ")");
                 }
             }
         });
@@ -63,8 +82,9 @@ public class Speaker {
             Bundle b = new Bundle();
             b.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Math.max(0.05f, Math.min(1f, vol)));
             b.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM);
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, b, "nhipngay");
-            return true;
+            nhanCuoi = text.length() > 60 ? text.substring(0, 60) + "…" : text;
+            int kq = tts.speak(text, TextToSpeech.QUEUE_FLUSH, b, "nen" + System.currentTimeMillis());
+            return kq == TextToSpeech.SUCCESS;
         } catch (Throwable t) {
             return false;
         }
@@ -155,8 +175,10 @@ public class Speaker {
     }
 
     /** Tải sẵn tiếng Edge cho câu sắp đọc (vào bộ đệm), để tới giờ đọc ngay không chờ mạng. */
+    private static final java.util.concurrent.ExecutorService TAI =
+            java.util.concurrent.Executors.newSingleThreadExecutor();   /* luồng riêng: tải sẵn không làm chậm câu đang cần đọc */
     public static void taiSan(final String text, final String edgeVoice, final float rate) {
-        EDGE.execute(new Runnable() { @Override public void run() {
+        TAI.execute(new Runnable() { @Override public void run() {
             try { EdgeTts.synth(text, edgeVoice, rate, 8000); } catch (Throwable ignored) { }
         } });
     }

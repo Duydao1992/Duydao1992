@@ -227,6 +227,20 @@ public class MainActivity extends AppCompatActivity {
             it.putExtra("id", id);
             startSvc(it);
         }
+        @JavascriptInterface public void askFsi() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try {
+                    if (Build.VERSION.SDK_INT >= 34)
+                        startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                Uri.parse("package:" + getPackageName())));
+                    else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + getPackageName())));
+                } catch (Throwable t) {
+                    try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName()))); } catch (Throwable ignored) { }
+                }
+            } });
+        }
         @JavascriptInterface public void askOverlay() {
             runOnUiThread(new Runnable() { @Override public void run() {
                 try {

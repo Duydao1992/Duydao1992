@@ -127,14 +127,15 @@ public class QuestService extends Service {
     private String edgeVoice() {
         return getSharedPreferences("nhipngay_voice", MODE_PRIVATE).getString("edgeVoice", "vi-VN-HoaiMyNeural");
     }
-    /** Tải sẵn tiếng Edge cho 2 mốc sắp tới trong 40 phút, để tới giờ đọc ngay. */
+    /** Tải sẵn tiếng Edge cho các mốc trong 4 giờ tới (lúc còn mạng), để tới giờ ở nền khỏi cần mạng. */
     private void taiSanEdge() {
         if (!"edge".equals(engine())) return;
         long now = System.currentTimeMillis(); int n = 0;
         for (Ev e : events) {
-            if (e.fired || e.at < now || e.at > now + 40 * 60000L || e.text == null) continue;
+            if (e.fired || e.at < now || e.at > now + 4 * 3600000L || e.text == null) continue;
+            if (EdgeTts.daCo(e.text, edgeVoice(), rate) != null) continue;
             Speaker.taiSan(e.text, edgeVoice(), rate);
-            if (++n >= 2) break;
+            if (++n >= 12) break;
         }
     }
 
@@ -219,17 +220,19 @@ public class QuestService extends Service {
         daDoc.put(khoa, e.at);
         /* app đang hiện thì lớp web đã đọc rồi — nền im để khỏi đọc hai lần */
         if (e.hoi != null) { batDauHoi(e); updateOngoing(); return; }
-        final boolean dungEdge = !appOnTop && "edge".equals(engine());
-        if (dungEdge) {
-            final String tieuDe = e.title;
-            Speaker.sayEdge(this, e.text, edgeVoice(), vol, rate, voice, true, 8000, new Speaker.KetQua() {
-                @Override public void xong(boolean ok, String loi) {
-                    MainActivity.log(QuestService.this, "[" + gio() + "] NỀN   \"" + tieuDe + "\" · "
-                            + (ok ? "đã đọc bằng Edge (" + edgeVoice() + ")" : "Edge lỗi (" + loi + ") → đọc giọng máy"));
-                }
-            });
+        /* 22/12 07:00: app ẩn, máy tắt màn hình -> máy chặn mạng của app nền; Edge lỗi ngay
+           ("speech.platform.bing.com" = không phân giải được tên máy chủ), câu nhắc phải chờ rồi mới
+           chuyển giọng máy, và nhật ký ghi "đọc: CÓ" dù không biết có đọc thật không.
+           Nay: lúc báo giờ ở nền KHÔNG chờ mạng — có tiếng Edge tải sẵn thì phát, chưa có thì đọc giọng máy NGAY. */
+        boolean doc = false; String cach = "";
+        if (!appOnTop) {
+            byte[] san = "edge".equals(engine()) ? EdgeTts.daCo(e.text, edgeVoice(), rate) : null;
+            if (san != null && Speaker.playMp3(this, san, vol)) { doc = true; cach = "Edge (tải sẵn)"; }
+            else {
+                doc = Speaker.say(e.text, vol, rate, voice);
+                cach = "edge".equals(engine()) ? "giọng máy (Edge chưa tải sẵn câu này)" : "giọng máy";
+            }
         }
-        boolean doc = appOnTop ? false : (dungEdge || Speaker.say(e.text, vol, rate, voice));
         if (!doc && !appOnTop && h != null) {                 /* bộ đọc chưa sẵn sàng: thử lại vài lần */
             final String tx = e.text;
             for (int k = 1; k <= 3; k++) h.postDelayed(new Runnable() {
@@ -238,9 +241,12 @@ public class QuestService extends Service {
         }
         MainActivity.log(this, "[" + gio() + "] NỀN   Tới mốc \"" + e.title + "\" · đọc: "
                 + (appOnTop ? "KHÔNG (app đang mở, lớp web đọc)"
-                            : (doc ? "CÓ" : "KHÔNG (bộ đọc chưa sẵn sàng)"))
-                + " · loa báo thức " + Speaker.alarmVolPct() + "%");
+                            : (doc ? "giao cho " + cach : "KHÔNG (bộ đọc chưa sẵn sàng, thử lại sau 1,5 giây)"))
+                + " · loa báo thức " + Speaker.alarmVolPct() + "%" + (e.wake ? " · " + tinhTrangMay() : ""));
         alert(e.title == null ? "Nhịp Ngày" : e.title, e.text, e.wake);
+        /* thông báo toàn màn hình có thể bị máy chặn (Android 14+ / Không làm phiền / Xiaomi):
+           màn hình đang TẮT thì tự mở app — app có cờ bật màn hình — để màn hình sáng lên */
+        if (e.wake && !appOnTop && !manHinhBat()) moApp();
         updateOngoing();
     }
 
@@ -254,13 +260,32 @@ public class QuestService extends Service {
             if (!appOnTop) {
                 moApp();
                 alert(hoiTitle, hoiText, true);
-                if ("edge".equals(engine()))
-                    Speaker.sayEdge(QuestService.this, hoiText, edgeVoice(), vol, rate, voice, true, 8000, null);
-                else Speaker.say(hoiText, vol, rate, voice);
+                byte[] san = "edge".equals(engine()) ? EdgeTts.daCo(hoiText, edgeVoice(), rate) : null;
+                if (san == null || !Speaker.playMp3(QuestService.this, san, vol)) Speaker.say(hoiText, vol, rate, voice);
             }
             if (h != null) h.postDelayed(this, 60000L);
         } };
         if (h != null) h.post(hoiLap);
+    }
+
+    private boolean manHinhBat() {
+        try { PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE); return pm != null && pm.isInteractive(); }
+        catch (Throwable t) { return true; }
+    }
+    /** Tình trạng máy lúc báo giờ — để biết vì sao màn hình không sáng / không nghe tiếng. */
+    private String tinhTrangMay() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("màn hình ").append(manHinhBat() ? "BẬT" : "TẮT");
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                int f = nm.getCurrentInterruptionFilter();
+                sb.append(" · Không làm phiền ").append(f == NotificationManager.INTERRUPTION_FILTER_ALL ? "TẮT" : "BẬT (" + f + ")");
+                if (Build.VERSION.SDK_INT >= 34) sb.append(" · thông báo toàn màn hình ").append(nm.canUseFullScreenIntent() ? "được phép" : "BỊ CHẶN");
+            }
+        } catch (Throwable ignored) { }
+        try { sb.append(" · hiện đè app khác ").append(android.provider.Settings.canDrawOverlays(this) ? "được phép" : "CHƯA cho"); } catch (Throwable ignored) { }
+        return sb.toString();
     }
 
     /** Mở app lên trên cùng (cần quyền "hiện đè lên app khác"; không có thì dựa vào thông báo toàn màn hình). */

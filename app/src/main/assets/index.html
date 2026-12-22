@@ -665,6 +665,7 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
     <button class="perm" id="pBat" type="button">Tắt tối ưu pin cho app</button>
     <button class="perm" id="pAlarm" type="button">Cho phép báo thức chính xác</button>
     <button class="perm" id="pOverlay" type="button">Cho phép hiện đè lên app khác (để hỏi gia hạn)</button>
+    <button class="perm" id="pFsi" type="button">Cho phép thông báo toàn màn hình (bật sáng màn hình khi tới giờ)</button>
     <div class="vstat" id="permStat">—</div>
   </div>
 
@@ -1773,7 +1774,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='18.8';
+const APPVER='18.9';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -3613,6 +3614,7 @@ document.getElementById('pNoti').addEventListener('click',()=>perm('askNotify','
 document.getElementById('pBat').addEventListener('click',()=>perm('askBattery','tắt tối ưu pin'));
 document.getElementById('pAlarm').addEventListener('click',()=>perm('askAlarm','báo thức chính xác'));
 document.getElementById('pOverlay').addEventListener('click',()=>perm('askOverlay','hiện đè lên app khác'));
+document.getElementById('pFsi').addEventListener('click',()=>perm('askFsi','thông báo toàn màn hình'));
 const ACCSUB={
   'Giọng đọc nhắc việc':'Chọn giọng, âm lượng, tốc độ, nghe thử',
   'Chạy nền &amp; quyền':'Chạy khi tắt màn hình · cấp quyền thông báo, pin, báo thức',

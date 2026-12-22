@@ -220,7 +220,7 @@ public final class EdgeTts {
 
     /* bộ nhớ đệm câu đã đọc: câu nhắc lặp lại (mỗi phút) khỏi phải gọi mạng */
     private static final Map<String, byte[]> CACHE = new LinkedHashMap<String, byte[]>(16, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<String, byte[]> e) { return size() > 40; }
+        @Override protected boolean removeEldestEntry(Map.Entry<String, byte[]> e) { return size() > 60; }
     };
 
     static String esc(String t) {
@@ -245,6 +245,12 @@ public final class EdgeTts {
         SimpleDateFormat f = new SimpleDateFormat("EEE MMM dd yyyy HH:mm:ss", Locale.US);
         f.setTimeZone(TimeZone.getTimeZone("UTC"));
         return f.format(new Date()) + " GMT+0000 (Coordinated Universal Time)";
+    }
+
+    /** MP3 đã tải sẵn cho câu này (null nếu chưa có) — không gọi mạng. */
+    public static byte[] daCo(String text, String voice, float rate) {
+        if (voice == null || voice.isEmpty()) voice = "vi-VN-HoaiMyNeural";
+        synchronized (CACHE) { return CACHE.get(voice + "|" + rate + "|" + text); }
     }
 
     /** Lấy MP3 cho một câu. Ném IOException kèm lý do ngắn gọn nếu không được. */
