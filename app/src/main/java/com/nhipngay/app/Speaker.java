@@ -88,12 +88,24 @@ public class Speaker {
         try { if (tts != null && ready && tts.isSpeaking()) return true; } catch (Throwable ignored) { }
         return false;
     }
+    /* TẠM DỪNG TOÀN BỘ (anh chốt 23/12): bật thì im hết — dừng câu đang đọc, không đọc câu nào nữa,
+       dù câu đến từ lớp web, dịch vụ nền hay Edge trả tiếng trễ. */
+    static volatile boolean im = false;
+    public static synchronized void datIm(boolean on) {
+        im = on;
+        if (on) {
+            pending = null;
+            dungMp3();
+            try { if (tts != null) tts.stop(); } catch (Throwable ignored) { }
+        }
+    }
     private static void dungMp3() {
         if (mp != null) { try { mp.stop(); } catch (Throwable ignored) { } try { mp.release(); } catch (Throwable ignored) { } mp = null; }
     }
 
     public static synchronized boolean say(String text, float vol, float rate, String voiceName) {
         if (text == null || text.trim().isEmpty()) return false;
+        if (im) { ghi("Đang tạm dừng toàn bộ — không đọc"); return true; }
         if (vuaDoc(text)) { boQuaTrung("giọng máy", text); return true; }
         pVol = vol; pRate = rate; pVoice = voiceName == null ? "" : voiceName;
         if (tts == null) { pending = text; return false; }
@@ -134,6 +146,7 @@ public class Speaker {
     /** Phát MP3 qua LOA BÁO THỨC (giống giọng máy). */
     static synchronized boolean playMp3(Context ctx, byte[] mp3, float vol) { return playMp3(ctx, mp3, vol, null); }
     static synchronized boolean playMp3(Context ctx, byte[] mp3, float vol, String text) {
+        if (im) { ghi("Đang tạm dừng toàn bộ — không phát Edge"); return true; }
         if (text != null && vuaDoc(text)) { boQuaTrung("Edge", text); return true; }
         try {
             java.io.File f = new java.io.File(ctx.getCacheDir(), "edge_" + System.nanoTime() + ".mp3");

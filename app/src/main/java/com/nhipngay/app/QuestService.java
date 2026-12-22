@@ -51,6 +51,9 @@ public class QuestService extends Service {
     }
     static final String ACT_TRA_LOI = "com.nhipngay.app.TRA_LOI";
     static final String ACT_VIS = "com.nhipngay.app.VIS";
+    static final String ACT_DUNG = "com.nhipngay.app.DUNG";
+    /** Tạm dừng toàn bộ: nền không đọc, không bật màn hình, không mở app, không rung, không đặt báo thức. */
+    private volatile boolean dung = false;
     /* thẻ cố định hết giờ đang chờ anh chọn gia hạn / hủy — nhắc mỗi phút tới khi anh chọn */
     private String hoiCho = null, hoiTitle = "", hoiText = "";
     private String lichCuoi = ""; private long lichGhiLuc = 0;
@@ -89,11 +92,27 @@ public class QuestService extends Service {
         } catch (Throwable ignored) { }
         h = new Handler(Looper.getMainLooper());
         h.postDelayed(loop, 1000);
+        try {   /* app bị tắt lúc đang tạm dừng toàn bộ: dịch vụ chạy lại vẫn phải im */
+            dung = getSharedPreferences("nhipngay_voice", MODE_PRIVATE).getBoolean("dungHet", false);
+            if (dung) Speaker.datIm(true);
+        } catch (Throwable ignored) { }
     }
 
     @Override public int onStartCommand(Intent it, int flags, int startId) {
         if (it != null && ACT_FIRE.equals(it.getAction())) {
             fireOne(it.getIntExtra("idx", -1));
+            return START_STICKY;
+        }
+        if (it != null && ACT_DUNG.equals(it.getAction())) {
+            boolean on = it.getBooleanExtra("on", false);
+            dung = on; Speaker.datIm(on);
+            if (on) {
+                hoiCho = null;
+                if (hoiLap != null && h != null) h.removeCallbacks(hoiLap);
+                events.clear(); scheduleAlarms();
+                MainActivity.log(this, "[" + gio() + "] NỀN   ⏸ Tạm dừng toàn bộ — nền im: không đọc, không bật màn hình, không mở app, huỷ hết báo thức");
+            } else MainActivity.log(this, "[" + gio() + "] NỀN   ▶ Tiếp tục tất cả — nền chạy lại theo lịch mới");
+            updateOngoing();
             return START_STICKY;
         }
         if (it != null && ACT_VIS.equals(it.getAction())) {
@@ -231,6 +250,7 @@ public class QuestService extends Service {
     }
 
     private void fireOne(int idx) {
+        if (dung) return;                     /* tạm dừng toàn bộ: bỏ qua mọi mốc */
         if (idx < 0 || idx >= events.size()) return;
         Ev e = events.get(idx);
         if (e.fired) return;
@@ -297,7 +317,7 @@ public class QuestService extends Service {
         MainActivity.log(this, "[" + gio() + "] NỀN   " + hoiTitle + " · hỏi gia hạn / hủy, nhắc mỗi phút tới khi anh chọn");
         if (hoiLap != null && h != null) h.removeCallbacks(hoiLap);
         hoiLap = new Runnable() { @Override public void run() {
-            if (hoiCho == null) return;
+            if (hoiCho == null || dung) return;
             /* đang đọc câu khác (Lời Pháp, tới giờ…) thì chờ đọc xong mới hỏi — trước đây câu hỏi cắt ngang
                (log 22/12 17:52:00 Lời Pháp đoạn 28 bị cắt sau 1 giây, 18:22:00 "Tới giờ Quán Sáng 1h" sau 4 giây) */
             if (!appOnTop && Speaker.dangDoc()) { if (h != null) h.postDelayed(this, 5000L); return; }
@@ -394,7 +414,8 @@ public class QuestService extends Service {
         long next = Long.MAX_VALUE;
         for (Ev e : events) if (!e.fired && e.at < next) next = e.at;
         String tx;
-        if (next == Long.MAX_VALUE) tx = "Không có mốc nào sắp tới";
+        if (dung) tx = "⏸ Đang tạm dừng toàn bộ — bấm Tiếp tục tất cả trong app";
+        else if (next == Long.MAX_VALUE) tx = "Không có mốc nào sắp tới";
         else {
             long s = Math.max(0, (next - System.currentTimeMillis()) / 1000);
             tx = "Mốc kế tiếp sau " + (s / 60) + " phút " + (s % 60) + " giây";

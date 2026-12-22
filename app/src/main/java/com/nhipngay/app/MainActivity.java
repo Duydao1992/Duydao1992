@@ -140,6 +140,19 @@ public class MainActivity extends AppCompatActivity {
                 return out.getAbsolutePath();
             } catch (Throwable t) { return "Lỗi: " + t.getMessage(); }
         }
+        /** Tạm dừng toàn bộ (khẩn cấp): im mọi tiếng đọc ngay, báo dịch vụ nền im theo, nhớ qua lần tắt app. */
+        @JavascriptInterface public void dungHet(boolean on) {
+            Speaker.datIm(on);
+            try { getSharedPreferences("nhipngay_voice", MODE_PRIVATE).edit().putBoolean("dungHet", on).apply(); } catch (Throwable ignored) { }
+            writeLog("[" + new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + "] INFO   " + (on ? "⏸ Tạm dừng toàn bộ — tắt mọi tiếng đọc" : "▶ Tiếp tục tất cả"));
+            if (!nenBat) return;
+            try {
+                Intent it = new Intent(MainActivity.this, QuestService.class);
+                it.setAction(QuestService.ACT_DUNG);
+                it.putExtra("on", on);
+                startService(it);
+            } catch (Throwable t) { writeLog("[dungHet] loi: " + t); }
+        }
         /** Lưu nhật ký: anh CHỌN chỗ lưu (ACTION_CREATE_DOCUMENT); nội dung lấy thẳng từ file đầy đủ ở phía
             Java, không đẩy chuỗi dài qua cầu nối (chuỗi dài qua cầu nối / bộ nhớ tạm là chỗ dễ bị cắt cụt). */
         @JavascriptInterface public String saveLogAs(String header) {
