@@ -1192,6 +1192,11 @@ const stOf=id=>histOn(d10())[id]||null;        /* 'done' | 'cancel' | null */
 /* anh bấm "đưa trở lại lịch": thẻ này hôm nay KHÔNG được tạm gác, và không bị bỏ lại phía sau */
 const giuOn=d=>(state.keep&&state.keep[d])||[];
 const giuLai=id=>giuOn(d10()).includes(id);
+/* thẻ anh TỰ KÉO vào giờ đã qua (hôm nay): nằm đúng chỗ anh thả và tự ✗ — kể cả ★!, không bị đẩy đi.
+   Kéo lại vào chỗ chưa tới giờ thì bỏ dấu, thẻ tự khôi phục. Sang ngày mới tự hết. (anh chốt 22/12) */
+const keoQua=id=>{ const k=state.keoQua; return !!(k&&k.d===d10()&&(k.ids||[]).includes(id)); };
+const datKeoQua=(id,on)=>{ const k=(state.keoQua&&state.keoQua.d===d10())?state.keoQua:{d:d10(),ids:[]};
+  k.ids=k.ids.filter(x=>x!==id); if(on) k.ids.push(id); state.keoQua=k; };
 const datGiu=(id,on)=>{ state.keep=state.keep||{}; const k=d10();
   const l=(state.keep[k]||[]).filter(x=>x!==id); if(on) l.push(id); state.keep[k]=l; };
 function detOf(i,dow){                          /* chi tiết nhiệm vụ của ngày dow */
@@ -1414,6 +1419,10 @@ function schedule(items){
       st=t; if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER));
       /* thẻ anh bấm "làm lại" mà đã trôi qua -> kéo tới bây giờ */
       if(giuLai(i.id)&&!stOf(i.id)&&st+m<=N) st=Math.max(st,Math.round(N));
+      /* anh tự kéo vào giờ đã qua: nằm nguyên khối đúng chỗ thả (không cắt phần sang giờ chưa tới) -> ✗ */
+      if(keoQua(i.id)&&!stOf(i.id)&&st+m<=N){
+        plan[i.id]={st,en:st+m}; used.push({s:st,e:st+m,id:i.id}); t=Math.max(t,st+m+GAP); continue;
+      }
       /* ★! chưa làm: cắt nhiều phần quanh thẻ cố định */
       if((i.q||4)===1&&!stOf(i.id)&&!isPlanCard(i)){
         const P=datNhieuPhan(i,st,m); ghi(i,P); t=Math.max(t,P[0].e+GAP); continue;
@@ -1483,6 +1492,7 @@ function schedule(items){
       if(skip.has(i.id)||chen.has(i.id)) continue;
       if((i.q||4)!==1||isPlanCard(i)||stOf(i.id)||(run&&run.id===i.id)) continue;
       if(i.fx) continue;                                         /* ★! cố định trễ: chuỗi đẩy lùi lo */
+      if(keoQua(i.id)) continue;                                  /* anh tự kéo vào giờ đã qua: để nguyên, ✗ */
       const pl=tho.plan[i.id]; if(pl&&pl.st<N-1) U.add(i.id);   /* không cố định: giờ bắt đầu đã qua */
     }
     let P=U.size?xep(skip,U):tho;
@@ -1491,7 +1501,7 @@ function schedule(items){
     for(let lap=0;lap<6;lap++){
       let them=false;
       for(const i of items){
-        if(U.has(i.id)||skip.has(i.id)||chen.has(i.id)) continue;
+        if(U.has(i.id)||skip.has(i.id)||chen.has(i.id)||keoQua(i.id)) continue;
         if((i.q||4)!==1||isPlanCard(i)||stOf(i.id)||(run&&run.id===i.id)||i.fx) continue;
         if(P.plan[i.id]&&endOf(P,i.id)>1440.5){ U.add(i.id); them=true; }
         /* 22/12: ★! chỉ "trễ" khi xếp lại (các ★! trễ khác rời chỗ, con trỏ lùi về quá khứ) -> trước đây
@@ -1747,7 +1757,7 @@ function schedule(items){
     if(r.status) continue;              /* hàng phần 2 cũng phải bị đánh ✗ khi đã qua giờ */
     if(run&&run.id===r.i.id) continue;
     if(giuLai(r.i.id)) continue;        /* anh đã bấm "làm lại" -> không gạch nữa, để còn bấm ▶ */
-    if((r.i.q||4)===1&&!r.i.fx) continue;   /* ★! không cố định được đẩy lên, không gạch; ★! cố định thì hỏi gia hạn/hủy */
+    if((r.i.q||4)===1&&!r.i.fx&&!keoQua(r.i.id)) continue;   /* ★! không cố định được đẩy lên, không gạch — trừ khi anh tự kéo vào giờ đã qua */
     if(r.en<=N) r.miss=r.miss||1;
   }
   /* chồng giờ: thẻ nào chạy lố sang mốc giờ của thẻ cố định phía sau */
@@ -1779,7 +1789,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='19.0';
+const APPVER='19.1';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -3476,6 +3486,19 @@ function endDrag(){
     vuaKeo=Date.now(); dragging=false; render(); return;
   }
   let k=0;state.items=state.items.map(i=>vis.includes(i.id)?q[k++]:i);
+  /* thẻ vừa kéo: rơi vào giờ đã qua thì giữ đúng chỗ và ✗; rơi vào giờ chưa tới thì khôi phục */
+  try{
+    const kid=el.dataset.id, ki=state.items.find(x=>x.id===kid);
+    if(ki&&!ki.fx&&!isPlanCard(ki)&&!stOf(kid)&&!(run&&run.id===kid)){
+      const truoc=keoQua(kid);
+      datKeoQua(kid,true);
+      const r=schedule(visible()).find(x=>x.i.id===kid&&!(x.part>1));
+      const qua=!!(r&&!r.drop&&r.en<=nowMin());
+      datKeoQua(kid,qua);
+      if(qua) LOG('INFO','Kéo "'+ki.t+'" vào giờ đã qua ('+HM(r.st)+'–'+HM(r.en)+') → ✗ ở đúng chỗ đó');
+      else if(truoc) LOG('INFO','Kéo "'+ki.t+'" ra khỏi giờ đã qua → khôi phục, xếp lại từ bây giờ');
+    }
+  }catch(e){ LOG('ERROR','Kéo thẻ: '+(e.message||e)); }
   if(state.autoP!==false){
     state.autoP=false;
     LOG('INFO','Đã tắt tự sắp theo ưu tiên để giữ đúng thứ tự anh vừa kéo (bấm nút ⚡ để bật lại)');
