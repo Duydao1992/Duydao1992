@@ -250,8 +250,9 @@ public class MainActivity extends AppCompatActivity {
         /** Giọng Edge đọc từ phía Java (WebView không còn kết nối được tới máy chủ Edge).
             Xong gọi lại JS: edgeKetQua(id, ok, loi). Không tự chuyển giọng máy — để JS quyết. */
         @JavascriptInterface public boolean edgeSpeak(final String id, String text, String voice, double rate, double vol) {
+            /* lớp web chờ tối đa 10 giây; quá 9 giây thì bên này thôi phát để khỏi chồng lên giọng máy */
             Speaker.sayEdge(MainActivity.this, text, voice, (float) vol, (float) rate, ttsVoice, false, 8000,
-                new Speaker.KetQua() { @Override public void xong(final boolean ok, final String loi) {
+                System.currentTimeMillis() + 9000L, new Speaker.KetQua() { @Override public void xong(final boolean ok, final String loi) {
                     runOnUiThread(new Runnable() { @Override public void run() {
                         try {
                             web.evaluateJavascript("window.edgeKetQua&&edgeKetQua(" + q(id) + "," + ok + "," + q(loi) + ")", null);
@@ -335,6 +336,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface public void plan(String eventsJson, String title, boolean bg) {
             Intent it = new Intent(MainActivity.this, QuestService.class);
+            nenBat = bg;
             if (!bg) { stopService(it); return; }
             it.putExtra("events", eventsJson);
             it.putExtra("title", title == null ? "" : title);
@@ -526,6 +528,22 @@ public class MainActivity extends AppCompatActivity {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
         }
     }
+
+    /* Báo cho dịch vụ nền NGAY lúc app hiện / ẩn. Trước đây nền chỉ biết qua lần gửi lịch kế tiếp (tới 20 giây):
+       app vừa mở mà nền tưởng còn ẩn -> nền và app cùng đọc 1 câu; app vừa ẩn mà nền tưởng còn mở -> không ai đọc. */
+    private volatile boolean nenBat = false;
+    private void baoHienAn(boolean hien) {
+        appOnTop = hien;
+        if (!nenBat) return;
+        try {
+            Intent it = new Intent(this, QuestService.class);
+            it.setAction(QuestService.ACT_VIS);
+            it.putExtra("vis", hien);
+            startService(it);     /* dịch vụ nền đang chạy (tiền cảnh) nên gọi thẳng được, kể cả lúc app vừa ẩn */
+        } catch (Throwable t) { writeLog("[vis] loi: " + t); }
+    }
+    @Override protected void onStart() { super.onStart(); baoHienAn(true); }
+    @Override protected void onStop() { baoHienAn(false); super.onStop(); }
 
     @Override protected void onDestroy() {
         if (web != null) web.destroy();

@@ -36,6 +36,7 @@ public class QuestService extends Service {
 
     static class Ev { long at; String title; String text; boolean fired; boolean wake; String hoi; }
     static final String ACT_TRA_LOI = "com.nhipngay.app.TRA_LOI";
+    static final String ACT_VIS = "com.nhipngay.app.VIS";
     /* thẻ cố định hết giờ đang chờ anh chọn gia hạn / hủy — nhắc mỗi phút tới khi anh chọn */
     private String hoiCho = null, hoiTitle = "", hoiText = "";
     private String lichCuoi = ""; private long lichGhiLuc = 0;
@@ -79,6 +80,12 @@ public class QuestService extends Service {
     @Override public int onStartCommand(Intent it, int flags, int startId) {
         if (it != null && ACT_FIRE.equals(it.getAction())) {
             fireOne(it.getIntExtra("idx", -1));
+            return START_STICKY;
+        }
+        if (it != null && ACT_VIS.equals(it.getAction())) {
+            boolean v = it.getBooleanExtra("vis", false);
+            if (v != appOnTop) MainActivity.log(this, "[" + gio() + "] NỀN   App " + (v ? "đang MỞ → nền im, app tự đọc" : "đã ẨN → nền đọc"));
+            appOnTop = v;
             return START_STICKY;
         }
         if (it != null && ACT_TRA_LOI.equals(it.getAction())) {
@@ -239,7 +246,7 @@ public class QuestService extends Service {
         boolean doc = false; String cach = "";
         if (!appOnTop) {
             byte[] san = "edge".equals(engine()) ? EdgeTts.daCo(e.text, edgeVoice(), rate) : null;
-            if (san != null && Speaker.playMp3(this, san, vol)) { doc = true; cach = "Edge (tải sẵn)"; }
+            if (san != null && Speaker.playMp3(this, san, vol, e.text)) { doc = true; cach = "Edge (tải sẵn)"; }
             else {
                 doc = Speaker.say(e.text, vol, rate, voice);
                 cach = "edge".equals(engine()) ? "giọng máy (Edge chưa tải sẵn câu này)" : "giọng máy";
@@ -248,7 +255,7 @@ public class QuestService extends Service {
         if (!doc && !appOnTop && h != null) {                 /* bộ đọc chưa sẵn sàng: thử lại vài lần */
             final String tx = e.text;
             for (int k = 1; k <= 3; k++) h.postDelayed(new Runnable() {
-                @Override public void run() { Speaker.say(tx, vol, rate, voice); }
+                @Override public void run() { if (!appOnTop && !Speaker.vuaDoc(tx)) Speaker.say(tx, vol, rate, voice); }   /* đã đọc được rồi thì thôi, không đọc lại */
             }, k * 1500L);
         }
         MainActivity.log(this, "[" + gio() + "] NỀN   Tới mốc \"" + e.title + "\" · đọc: "
@@ -273,7 +280,7 @@ public class QuestService extends Service {
                 moApp();
                 alert(hoiTitle, hoiText, true);
                 byte[] san = "edge".equals(engine()) ? EdgeTts.daCo(hoiText, edgeVoice(), rate) : null;
-                if (san == null || !Speaker.playMp3(QuestService.this, san, vol)) Speaker.say(hoiText, vol, rate, voice);
+                if (san == null || !Speaker.playMp3(QuestService.this, san, vol, hoiText)) Speaker.say(hoiText, vol, rate, voice);
             }
             if (h != null) h.postDelayed(this, 60000L);
         } };

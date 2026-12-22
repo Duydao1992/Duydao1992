@@ -66,12 +66,34 @@ public class Speaker {
         });
     }
 
+    /* 22/12: "có lúc 2 giọng cùng đọc 1 lúc, cùng 1 câu". Mọi tiếng đọc (lớp web, dịch vụ nền, Edge, giọng máy)
+       đều đi qua lớp này, nên chặn ở đây:
+       - cùng MỘT câu đã bắt đầu đọc trong 20 giây qua thì không đọc lại (nền + web cùng đọc 1 mốc / câu hỏi gia hạn,
+         nền thử đọc lại 3 lần, Edge trả tiếng trễ sau khi đã đọc bằng giọng máy);
+       - câu mới bắt đầu thì câu cũ PHẢI dừng: trước đây giọng máy bắt đầu không dừng tiếng Edge đang phát -> 2 giọng chồng nhau. */
+    static final long TRUNG_MS = 20000L;
+    private static String cauVua = ""; private static long cauVuaLuc = 0;
+    private static String chuan(String t) { return t == null ? "" : t.trim().replaceAll("\\s+", " "); }
+    static synchronized boolean vuaDoc(String text) {
+        return !cauVua.isEmpty() && cauVua.equals(chuan(text)) && System.currentTimeMillis() - cauVuaLuc < TRUNG_MS;
+    }
+    private static void ghiNhanDoc(String text) { cauVua = chuan(text); cauVuaLuc = System.currentTimeMillis(); }
+    private static void boQuaTrung(String cach, String text) {
+        String n = text.length() > 60 ? text.substring(0, 60) + "…" : text;
+        ghi("Bỏ qua (" + cach + "): câu này vừa bắt đầu đọc " + Math.round((System.currentTimeMillis() - cauVuaLuc) / 1000.0) + " giây trước — " + n);
+    }
+    private static void dungMp3() {
+        if (mp != null) { try { mp.stop(); } catch (Throwable ignored) { } try { mp.release(); } catch (Throwable ignored) { } mp = null; }
+    }
+
     public static synchronized boolean say(String text, float vol, float rate, String voiceName) {
         if (text == null || text.trim().isEmpty()) return false;
+        if (vuaDoc(text)) { boQuaTrung("giọng máy", text); return true; }
         pVol = vol; pRate = rate; pVoice = voiceName == null ? "" : voiceName;
         if (tts == null) { pending = text; return false; }
         if (!ready) { pending = text; return false; }
         try {
+            dungMp3();                               /* câu mới: dừng tiếng Edge đang phát (trước đây không dừng) */
             if (!pVoice.isEmpty()) {
                 for (Voice v : tts.getVoices()) {
                     if (pVoice.equals(v.getName())) { tts.setVoice(v); break; }
@@ -84,6 +106,7 @@ public class Speaker {
             b.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM);
             nhanCuoi = text.length() > 60 ? text.substring(0, 60) + "…" : text;
             int kq = tts.speak(text, TextToSpeech.QUEUE_FLUSH, b, "nen" + System.currentTimeMillis());
+            if (kq == TextToSpeech.SUCCESS) ghiNhanDoc(text);
             return kq == TextToSpeech.SUCCESS;
         } catch (Throwable t) {
             return false;
@@ -100,15 +123,17 @@ public class Speaker {
 
     public interface KetQua { void xong(boolean edgeOk, String loi); }
 
-    public static synchronized void edgeThuLai() { edgeLoiLienTiep = 0; edgeTatToi = 0; }
+    public static synchronized void edgeThuLai() { edgeLoiLienTiep = 0; edgeTatToi = 0; cauVua = ""; }   /* Nghe thử: cho đọc lại ngay */
 
     /** Phát MP3 qua LOA BÁO THỨC (giống giọng máy). */
-    static synchronized boolean playMp3(Context ctx, byte[] mp3, float vol) {
+    static synchronized boolean playMp3(Context ctx, byte[] mp3, float vol) { return playMp3(ctx, mp3, vol, null); }
+    static synchronized boolean playMp3(Context ctx, byte[] mp3, float vol, String text) {
+        if (text != null && vuaDoc(text)) { boQuaTrung("Edge", text); return true; }
         try {
             java.io.File f = new java.io.File(ctx.getCacheDir(), "edge_" + System.nanoTime() + ".mp3");
             java.io.FileOutputStream o = new java.io.FileOutputStream(f);
             o.write(mp3); o.close();
-            if (mp != null) { try { mp.stop(); } catch (Throwable ignored) { } try { mp.release(); } catch (Throwable ignored) { } mp = null; }
+            dungMp3();
             try { if (tts != null) tts.stop(); } catch (Throwable ignored) { }
             final android.media.MediaPlayer p = new android.media.MediaPlayer();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -138,6 +163,7 @@ public class Speaker {
             grabFocus();
             p.start();
             mp = p;
+            if (text != null) ghiNhanDoc(text);
             ghi("Edge BẮT ĐẦU phát (" + (dai / 1024) + " KB, " + Math.round(p.getDuration() / 1000.0) + " giây)");
             return true;
         } catch (Throwable t) {
@@ -154,6 +180,13 @@ public class Speaker {
     public static void sayEdge(final Context ctx, final String text, final String edgeVoice,
                                final float vol, final float rate, final String devVoice,
                                final boolean fallback, final int timeoutMs, final KetQua kq) {
+        sayEdge(ctx, text, edgeVoice, vol, rate, devVoice, fallback, timeoutMs, 0L, kq);
+    }
+    /** hanChot (ms, 0 = không hạn): quá giờ này mới có tiếng thì KHÔNG phát nữa. Lớp web chỉ chờ 10 giây rồi tự
+        đọc bằng giọng máy; trước đây Edge (chờ hàng đợi + thử lại) có khi trả tiếng sau đó vẫn phát -> 2 giọng. */
+    public static void sayEdge(final Context ctx, final String text, final String edgeVoice,
+                               final float vol, final float rate, final String devVoice,
+                               final boolean fallback, final int timeoutMs, final long hanChot, final KetQua kq) {
         synchronized (Speaker.class) {
             if (edgeTatToi > System.currentTimeMillis()) {
                 String l = "Edge đang tạm tắt (lỗi gần nhất: " + edgeLoiCuoi + ")";
@@ -166,7 +199,9 @@ public class Speaker {
             String loi = null;
             try {
                 byte[] mp3 = EdgeTts.synth(text, edgeVoice, rate, timeoutMs);
-                if (!playMp3(ctx, mp3, vol)) loi = edgeLoiCuoi;
+                long tre = hanChot > 0 ? System.currentTimeMillis() - hanChot : 0;
+                if (tre > 0) { loi = "Edge trả tiếng quá chậm (trễ " + tre + " ms) — không phát, để giọng máy đọc"; ghi(loi); }
+                else if (!playMp3(ctx, mp3, vol, text)) loi = edgeLoiCuoi;
             } catch (Throwable t) {
                 loi = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
             }
