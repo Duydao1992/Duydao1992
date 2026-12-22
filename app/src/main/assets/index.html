@@ -1080,8 +1080,14 @@ todayDow=ngayGoiTen().getDay();
 for(const k of ['rec','fired']) if(!state[k]||state[k].d!==d10()) state[k]=(k==='fired')?{d:d10(),ids:[]}:{d:d10(),map:{}};
 
 const pad=n=>String(n).padStart(2,'0');
+/* 22/12: trước đây KHÔNG lưu thẻ đang chạy (chỉ lưu khi bấm dừng), gia hạn, câu hỏi đã trả lời, thẻ kéo vào giờ
+   đã qua, "làm lại", việc để làm tiếp -> cài bản mới / máy tắt app là mất hết, thẻ đang chạy gần xong phải chạy lại từ đầu */
+const runSnap=()=>{ try{ return run?{d:d10(),id:run.id,segs:run.segs,idx:run.idx,endAt:run.endAt,paused:run.paused,
+  pLeft:run.paused?run.pLeft:segLeft(),worked:run.worked,warned:run.warned,startMin:run.startMin,luc:Date.now()}:null; }
+  catch(_){ return state.runNow||null; } };
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({items:state.items,cats:state.cats,start:state.start,
-  voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded,arch:state.arch,goals:state.goals,prog:state.prog,dharma:state.dharma,pend:state.pend,autoP:state.autoP,chk:state.chk}));}
+  voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded,arch:state.arch,goals:state.goals,prog:state.prog,dharma:state.dharma,pend:state.pend,autoP:state.autoP,chk:state.chk,
+  gh:state.gh,ghHoi:state.ghHoi,keoQua:state.keoQua,keep:state.keep,resume:state.resume,runNow:runSnap()}));}
   catch(e){try{LOG('ERROR','Không lưu được dữ liệu: '+(e.message||e));}catch(_){}} };
 
 /* ===================== NHẬT KÝ ===================== */
@@ -1789,7 +1795,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='19.1';
+const APPVER='19.2';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -2166,7 +2172,7 @@ function startRun(id,silent){
   if(!silent) speak(i.k==='cv'?'start':'habitStart',{ten:i.t,gio:durVi(Number(i.m))});
   if(tick) clearInterval(tick); tick=setInterval(step,1000);
   LOG('INFO','Bắt đầu "'+i.t+'" — '+i.m+' phút, '+segs.length+' đoạn'+(i.pn?(' ('+i.pn+' pomodoro)'):''));
-  openFocus(); pushPlan(); renderAll();
+  save(); openFocus(); pushPlan(); renderAll();
 }
 function stopRun(say){
   if(!run) return;
@@ -2177,6 +2183,7 @@ function stopRun(say){
   if(say&&i) speak('stop',{ten:i.t});
   LOG('INFO','Dừng'+(i?' "'+i.t+'"':''));
   run=null; if(tick){clearInterval(tick);tick=null;}
+  save();
   closeFocus(); pushPlan(); renderAll();
   if(i&&i.fx) resumeAfter(i);
 }
@@ -2228,8 +2235,10 @@ function resumeAfter(justDone){
     if(!run){ pending=i.id; lastNag=Date.now(); renderQuest(); renderList(); }
   },1200);
 }
+let luuRunLuc=0;
 function step(){
   if(!run) return;
+  if(Date.now()-luuRunLuc>=15000){ luuRunLuc=Date.now(); save(); }   /* app bị tắt bất ngờ vẫn nhớ chỗ đang chạy */
   const i=state.items.find(x=>x.id===run.id); if(!i){stopRun(false);return;}
   if(run.paused){ paintRun(); return; }
   const seg=run.segs[run.idx];
@@ -2257,7 +2266,7 @@ function togglePause(){
   if(run.paused){ run.endAt=Date.now()+run.pLeft*1000; run.paused=false; speak('resume',{ten:i?i.t:'',con:Math.max(1,Math.round(run.pLeft/60))}); }
   else { run.pLeft=segLeft(); run.paused=true; speak('pause',{ten:i?i.t:''}); }
   LOG('INFO',(run.paused?'▮▮ Tạm dừng':'▶ Chạy tiếp')+' "'+(i?i.t:'')+'"');
-  pushPlan(); renderQuest();
+  save(); pushPlan(); renderQuest();
 }
 
 /* ---- đồng hồ: tới giờ thì thông báo + đọc ---- */
@@ -3973,7 +3982,8 @@ addEventListener('claude:export',e=>{
     'Lặp':repLabel(i).replace(/^[^ ]+ /,'')})));});
 
 /* ===================== KHỞI ĐỘNG ===================== */
-addEventListener('visibilitychange',()=>{ if(!document.hidden){ if(run) step(); clockWatch(); render(); } });
+addEventListener('visibilitychange',()=>{ if(!document.hidden){ if(run) step(); clockWatch(); render(); } else { try{ save(); }catch(_){} } });
+addEventListener('pagehide',()=>{ try{ save(); }catch(_){} });
 function start(d){
   if(d&&Array.isArray(d.items)) state={...state,...d,voice:{...state.voice,...(d.voice||{})}};
   seedHistory(); applyPending(); dropDupes(); stampCreated();
@@ -3983,6 +3993,23 @@ function start(d){
     +' · gửi lịch nền '+(BR&&BR.plan2?'plan2 (mới)':(BR&&BR.plan?'plan (cũ)':'KHÔNG CÓ')));
   if(BR&&BR.path){try{document.getElementById('lgPath').textContent='File nhật ký: '+BR.path();}catch(_){}}
   else document.getElementById('lgPath').textContent='Bản web: nhật ký lưu trong máy, bấm Chép để lấy ra.';
+  /* khôi phục thẻ đang chạy (cài bản mới, máy tắt app, tắt nguồn...) — đồng hồ tính theo giờ thật nên
+     thời gian app bị tắt vẫn được tính cho đoạn đang chạy */
+  try{
+    const R=state.runNow;
+    const ri=R&&state.items.find(x=>x.id===R.id);
+    if(R&&ri&&R.d===d10()&&!stOf(R.id)&&Array.isArray(R.segs)&&R.segs[R.idx]){
+      run={id:R.id,segs:R.segs,idx:R.idx,endAt:R.paused?Date.now()+R.pLeft*1000:R.endAt,paused:!!R.paused,pLeft:R.pLeft||0,
+           worked:R.worked||0,warned:!!R.warned,startMin:R.startMin};
+      if(state.prog) delete state.prog[R.id];
+      const vang=Math.max(0,Math.round((Date.now()-(R.luc||Date.now()))/60000));
+      LOG('INFO','Khôi phục thẻ đang chạy "'+ri.t+'" sau khi mở lại app — đoạn '+(R.idx+1)+'/'+R.segs.length
+        +(R.paused?' (đang tạm dừng)':', còn '+Math.max(0,Math.round(segLeft()/60))+' phút đoạn này')+(vang?' · app tắt '+vang+' phút, vẫn tính':''));
+      if(tick) clearInterval(tick); tick=setInterval(step,1000);
+      step(); try{ openFocus(); }catch(_){}
+      pushPlan(); renderAll();
+    } else if(R) { state.runNow=null; }
+  }catch(e){ LOG('ERROR','Khôi phục thẻ đang chạy lỗi: '+(e.message||e)); }
   clockWatch(); autoArchive();
   setInterval(clockWatch,20000);
   setInterval(autoArchive,300000);
