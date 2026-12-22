@@ -1348,9 +1348,11 @@ function schedule(items){
   /* ★!: cắt NHIỀU PHẦN quanh các khối đã có (thẻ cố định, phần của thẻ đứng trên), mỗi phần
      ít nhất 5 phút, chừa 5 phút nghỉ hai bên. Thẻ không cố định xếp sau thì bị đẩy ra sau. */
   const datNhieuPhan=(i,st,m,dangChay)=>{
-    const P=[]; let g=0;
+    const P=[]; let g=0; const st0=st;
     while(m>0&&g++<400){
-      const conf=used.filter(b=>b.id!==i.id&&st<b.e+GAP&&st+m>b.s-GAP);
+      /* thẻ ĐANG CHẠY: anh đã bấm ▶ thì nó chạy từ bây giờ thật — khung thẻ cố định đã bắt đầu từ
+         trước (vd CVC Sáng 07:00–11:45 lúc 07:43) không chặn nó; chỉ né các khối từ bây giờ trở đi */
+      const conf=used.filter(b=>b.id!==i.id&&(!dangChay||b.s>=st0-0.5)&&st<b.e+GAP&&st+m>b.s-GAP);
       if(!conf.length){ P.push({s:st,e:st+m}); used.push({s:st,e:st+m,id:i.id}); m=0; break; }
       const first=conf.reduce((a,b)=>b.s<a.s?b:a);
       const room=Math.round(first.s-GAP-st);
@@ -1492,6 +1494,9 @@ function schedule(items){
         if(U.has(i.id)||skip.has(i.id)||chen.has(i.id)) continue;
         if((i.q||4)!==1||isPlanCard(i)||stOf(i.id)||(run&&run.id===i.id)||i.fx) continue;
         if(P.plan[i.id]&&endOf(P,i.id)>1440.5){ U.add(i.id); them=true; }
+        /* 22/12: ★! chỉ "trễ" khi xếp lại (các ★! trễ khác rời chỗ, con trỏ lùi về quá khứ) -> trước đây
+           nằm luôn ở giờ đã qua, không ✗ mà cũng không được đẩy. Nay cũng đưa vào nhóm đẩy từ bây giờ. */
+        else if(P.plan[i.id]&&P.plan[i.id].st<N-1){ U.add(i.id); them=true; }
       }
       if(!them) break;
       P=xep(skip,U);
@@ -1774,7 +1779,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='18.9';
+const APPVER='19.0';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -2332,6 +2337,13 @@ function clockWatch(){
     state.fired.at[i.id]=r.st; state.fired.n[i.id]=(state.fired.n[i.id]||0)+1;
     const nenDoc1=nenLo('Tới giờ: '+i.t);
     if(run&&run.id===i.id){ save(); break; }
+    /* anh tự bấm ▶ một thẻ khác SAU giờ bắt đầu của thẻ cố định (vd 07:43 ăn sáng giữa khung CVC Sáng 07:00):
+       đó là anh chủ động chọn -> không cắt ngang thẻ anh vừa bấm. Chỉ cắt thẻ đã chạy từ TRƯỚC giờ cố định. */
+    if(run&&run.startMin!=null&&run.startMin>=f-0.5){
+      const cu=state.items.find(x=>x.id===run.id);
+      LOG('INFO','🔒 '+HM(f)+' "'+i.t+'": anh đang chạy "'+(cu?cu.t:'')+'" bấm sau giờ này → không cắt ngang');
+      save(); break;
+    }
     if(run){
       const cu=state.items.find(x=>x.id===run.id);
       state.resume={id:run.id,name:cu?cu.t:''};
