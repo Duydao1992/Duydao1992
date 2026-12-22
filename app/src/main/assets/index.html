@@ -1758,6 +1758,14 @@ function schedule(items){
     r.part=1; r.parts=tong; r.pmin=Math.round(r.en-r.st);
     ex.forEach((x,k)=>rows.push({...r,st:x.st,en:x.en,part:k+2,parts:tong,pmin:Math.round(x.en-x.st),clash:null,gap:0}));
   }
+  /* 22/12: thẻ đã ✓ mà anh có bấm ▶ -> hiện đúng giờ THỰC HIỆN THẬT (vd Thể dục 🔒16:20 làm trễ 16:57–18:43),
+     không hiện giờ theo lịch nữa. Thẻ ✓ không qua ▶ thì không biết giờ thật -> giữ như cũ. */
+  if(state.rec&&state.rec.d===d10()&&state.rec.map){
+    for(const r of rows){
+      const rc=r.status?state.rec.map[r.i.id]:null;
+      if(rc&&rc.t){ r.st=Number(rc.s); r.en=Math.max(Number(rc.e),r.st+1); r.that=1; }
+    }
+  }
   /* luôn hiện theo trục thời gian; thẻ không mốc giờ đã lấy giờ nối tiếp thẻ anh kéo nó xuống dưới,
      nên xếp theo giờ cũng chính là giữ đúng thứ tự anh kéo */
   rows.sort((a,b)=>a.st-b.st || (pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
@@ -1797,7 +1805,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='19.4';
+const APPVER='19.5';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -2190,6 +2198,9 @@ function startRun(id,silent){
   const idx=pr&&pr.idx<segs.length?pr.idx:0;
   const left=pr&&pr.left>0?pr.left:segs[idx][1]*60;
   run={id,segs,idx,endAt:Date.now()+left*1000,paused:false,pLeft:0,worked:pr?(pr.worked||0):0,warned:false,startMin:nowMin()};
+  /* giờ thực hiện thật: lần đầu bấm ▶ trong ngày (làm lại sau khi đã xong thì tính lại từ đầu) */
+  if(state.rec.d===d10()){ const bd=state.rec.bd=state.rec.bd||{};
+    if(!bd[id]||(state.rec.map&&state.rec.map[id])) bd[id]={s:nowMin(),e:nowMin()}; }
   if(pr) LOG('INFO','Chạy tiếp "'+i.t+'" từ chỗ đang dở — còn '+Math.round(left/60)+' phút');
   if(!silent) speak(i.k==='cv'?'start':'habitStart',{ten:i.t,gio:durVi(Number(i.m))});
   if(tick) clearInterval(tick); tick=setInterval(step,1000);
@@ -2217,12 +2228,18 @@ function stopRun(say,khongQuayLai){
    Gia hạn thì thẻ phía sau bị đẩy xuống, kể cả thẻ cố định. */
 const GH_MAX=15, GH_HOI_TOI_DA=60;   /* chỉ hỏi thẻ vừa hết giờ trong vòng 60 phút */
 function ghOf(id){ const g=state.gh; return (g&&g.d===d10()&&g.map&&g.map[id])||0; }
+/* giờ thực hiện thật của thẻ đã bấm ▶: từ lúc bấm ▶ lần đầu tới lúc xong (hoặc lần cuối còn chạy) */
+function recThat(id){
+  const bd=state.rec&&state.rec.d===d10()&&state.rec.bd&&state.rec.bd[id]; if(!bd) return null;
+  const e=(run&&run.id===id)?nowMin():(Number(bd.e)||nowMin());
+  return {s:Number(bd.s),e:Math.max(e,Number(bd.s)),t:1};
+}
 function finishItem(id,how){
   const i=state.items.find(x=>x.id===id); if(!i) return;
   const rows=schedule(visible()), r=rows.find(x=>x.i.id===id);
   (state.hist[d10()]=state.hist[d10()]||{})[id]=how;
   if(state.prog) delete state.prog[id];
-  state.rec.map[id]={s:r?r.st:nowMin(),e:nowMin()};
+  state.rec.map[id]=recThat(id)||{s:r?r.st:nowMin(),e:nowMin()};
   const resumeI=state.resume?state.items.find(x=>x.id===state.resume.id):null;
   const nx=nextAfter(id)||((resumeI&&!stOf(resumeI.id))?{i:resumeI,st:nowMin()}:null);
   const conLai=visible().filter(x=>x.id!==id&&!stOf(x.id)&&!isPlanCard(x)).length;
@@ -2264,6 +2281,7 @@ function step(){
   if(!run) return;
   if(Date.now()-luuRunLuc>=15000){ luuRunLuc=Date.now(); save(); }   /* app bị tắt bất ngờ vẫn nhớ chỗ đang chạy */
   const i=state.items.find(x=>x.id===run.id); if(!i){stopRun(false);return;}
+  { const bd=state.rec&&state.rec.d===d10()&&state.rec.bd&&state.rec.bd[run.id]; if(bd) bd.e=nowMin(); }
   if(run.paused){ paintRun(); return; }
   const seg=run.segs[run.idx];
   let left=segLeft();
@@ -2332,7 +2350,7 @@ function ghChon(v){
     if(!run||run.id===i.id){ ghDang=null; ghVe(); finishItem(i.id,how); }
     else{ /* đang chạy thẻ khác: chỉ ghi trạng thái, không đụng thẻ đang chạy */
       (state.hist[d10()]=state.hist[d10()]||{})[i.id]=how;
-      state.rec.map[i.id]={s:Math.max(0,E-Number(i.m)-ghOf(i.id)),e:E};
+      state.rec.map[i.id]=recThat(i.id)||{s:Math.max(0,E-Number(i.m)-ghOf(i.id)),e:E};
       if(how==='done') speakRaw('Em đã ghi '+i.t+' là hoàn thành nha anh.'); else speak('cancel',{ten:i.t}); }
   }else{
     const x=Math.min(Number(v)||0,GH_MAX-ghOf(i.id));
