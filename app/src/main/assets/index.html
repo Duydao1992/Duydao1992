@@ -1285,6 +1285,9 @@ function schedule(items){
   /* 1. giờ theo kế hoạch gốc — chạy lại được sau khi tạm gác bớt việc */
   const MINPART=GAP;                /* cắt sát khe, nhưng mảnh nhỏ hơn 5 phút thì vô dụng */
   const MINTAIL=GAP;
+  /* ★! (anh chốt 22/12): phần dư ngắn hơn 5 phút VẪN cắt đôi — vd Quán Sáng 3h vào khe 2h56 trước Chanh Muối
+     thì 176 phút vào khe, 4 phút làm bù sau, chứ không dời cả thẻ ra sau thẻ cố định */
+  const MINTAIL_Q1=1;
   const trim={};
   const mOf=i=>Math.max(1,(Number(i.m)||0)-(trim[i.id]||0)+(i.fx&&!isPlanCard(i)?ghOf(i.id):0));
   /* ★! CÓ giờ cố định mà cả khe đã qua, chưa làm, không đang chạy -> hôm nay bỏ giờ cố định,
@@ -1370,7 +1373,7 @@ function schedule(items){
       const first=conf.reduce((a,b)=>b.s<a.s?b:a);
       const room=Math.round(first.s-GAP-st);
       const dau=dangChay&&!P.length;      /* thẻ đang chạy: phần đầu cắt sát giờ khoá, dù chỉ vài phút */
-      if(room>=(dau?1:MINPART)&&m-room>=(dau?1:MINTAIL)){ P.push({s:st,e:st+room}); used.push({s:st,e:st+room,id:i.id}); m-=room; }
+      if(room>=(dau?1:MINPART)&&m-room>=(dau?1:MINTAIL_Q1)){ P.push({s:st,e:st+room}); used.push({s:st,e:st+room,id:i.id}); m-=room; }
       st=Math.max(st+1,first.e+GAP);
     }
     if(!P.length) P.push({s:st,e:st+Math.max(m,1)});
@@ -1442,7 +1445,7 @@ function schedule(items){
         const first=conf.reduce((a,b)=>b.s<a.s?b:a);    /* khối chắn SỚM NHẤT */
         const last=conf.reduce((a,b)=>b.e>a.e?b:a);
         const room=Math.round(first.s-GAP-st);          /* chừa 5 phút nghỉ trước thẻ khoá */
-        if(!p1&&first.cd&&room>=MINPART&&m-room>=MINTAIL){
+        if(!p1&&first.cd&&room>=MINPART&&m-room>=((i.q||4)===1?MINTAIL_Q1:MINTAIL)){
           if((i.q||4)===1){                            /* Quan trọng–Khẩn cấp: CẮT ĐÔI, làm bù phần sau */
             p1={s:st,e:st+room}; used.push({s:p1.s,e:p1.e,id:i.id});
             m-=room; st=first.e+GAP; continue;
@@ -1805,7 +1808,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='19.6';
+const APPVER='19.7';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */

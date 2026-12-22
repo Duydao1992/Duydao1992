@@ -18,8 +18,8 @@ android {
         applicationId "com.nhipngay.app"
         minSdk 24
         targetSdk 34
-        versionCode 105
-        versionName "19.6"
+        versionCode 106
+        versionName "19.7"
     }
 
     buildTypes {
