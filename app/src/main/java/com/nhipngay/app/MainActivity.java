@@ -140,6 +140,46 @@ public class MainActivity extends AppCompatActivity {
                 return out.getAbsolutePath();
             } catch (Throwable t) { return "Lỗi: " + t.getMessage(); }
         }
+        /** Lưu nhật ký: anh CHỌN chỗ lưu (ACTION_CREATE_DOCUMENT); nội dung lấy thẳng từ file đầy đủ ở phía
+            Java, không đẩy chuỗi dài qua cầu nối (chuỗi dài qua cầu nối / bộ nhớ tạm là chỗ dễ bị cắt cụt). */
+        @JavascriptInterface public String saveLogAs(String header) {
+            try {
+                File src = logFile();
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                if (header != null) b.write(header.getBytes(Charset.forName("UTF-8")));
+                if (src.exists()) {
+                    java.io.FileInputStream is = new java.io.FileInputStream(src);
+                    byte[] buf = new byte[8192]; int k;
+                    while ((k = is.read(buf)) > 0) b.write(buf, 0, k);
+                    is.close();
+                }
+                pendingBytes = b.toByteArray();
+                String n = "nhatky-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date()) + ".txt";
+                launchCreate(n, "text/plain");
+                return "OK " + pendingBytes.length;
+            } catch (Throwable t) { return "Lỗi: " + t.getMessage(); }
+        }
+        /** Chép nhật ký vào bộ nhớ tạm bằng ClipboardManager của Android (navigator.clipboard không chạy trong
+            WebView). Bộ nhớ tạm có giới hạn, nên chép phần MỚI NHẤT tối đa 250 KB và báo rõ nếu đã bỏ phần cũ. */
+        @JavascriptInterface public String copyLog(String header) {
+            try {
+                File src = logFile();
+                long len = src.exists() ? src.length() : 0, giu = Math.min(len, 250 * 1024);
+                byte[] b = new byte[(int) giu];
+                if (giu > 0) { RandomAccessFile ra = new RandomAccessFile(src, "r"); ra.seek(len - giu); ra.readFully(b); ra.close(); }
+                String body = new String(b, Charset.forName("UTF-8"));
+                if (len > giu) { int nl = body.indexOf('\n'); if (nl >= 0) body = body.substring(nl + 1); }
+                final String txt = (header == null ? "" : header) + (len > giu ? "(… bỏ phần cũ, chỉ chép phần mới nhất …)\n" : "") + body;
+                final int dong = txt.split("\n", -1).length;
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    try {
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Nhật ký Nhịp Ngày", txt));
+                    } catch (Throwable t) { writeLog("[copyLog] loi: " + t); }
+                } });
+                return "OK " + dong + " dòng" + (len > giu ? " (phần mới nhất; muốn đủ hết thì bấm Lưu file)" : "");
+            } catch (Throwable t) { return "Lỗi: " + t.getMessage(); }
+        }
         @JavascriptInterface public void clear() {
             try { new FileOutputStream(logFile(), false).close(); } catch (Throwable ignored) { }
         }
@@ -432,7 +472,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 OutputStream os = getContentResolver().openOutputStream(res.getData().getData());
                 os.write(data); os.flush(); os.close();
-                writeLog("[" + new Date() + "] INFO   Da luu file theo noi nguoi dung chon");
+                writeLog("[" + new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + "] INFO   Đã lưu file theo nơi anh chọn (" + data.length + " byte)");
             } catch (Throwable t) { writeLog("[saveAs] ghi loi: " + t); }
         });
 

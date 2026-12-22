@@ -1797,11 +1797,23 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='19.3';
+const APPVER='19.4';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
 const daGiaoNen={};
+/* các khoảng app bị ẩn gần đây [từ, tới] — mốc nào rơi vào đó mà đã giao cho nền thì NỀN ĐÃ ĐỌC,
+   mở app lên lớp web không được đọc lại (log 22/12: Lời Pháp #37 đọc 11:39 rồi đọc lại 11:45) */
+const khoangAn=[]; let anTu=null;
+try{ if(typeof document!=='undefined'&&document.visibilityState!=='visible') anTu=Date.now(); }catch(_){}
+function nenDaLo(title,atMs){
+  try{
+    const k=title+'|'+Math.round(atMs/60000);
+    if(!(k in daGiaoNen)) return false;
+    if(anTu!=null&&atMs>=anTu-1000) return true;
+    return khoangAn.some(([a,b])=>atMs>=a-1000&&atMs<=b+1000);
+  }catch(_){ return false; }
+}
 function nenLo(title){
   try{
     if(typeof document==='undefined'||document.visibilityState==='visible') return false;
@@ -2026,9 +2038,11 @@ function dharmaWatch(){
     if(N>at+10){ continue; }                   /* quá 10 phút thì bỏ qua lượt đó */
     const txt=(D.lines[s.idx]||'').trim();
     if(!txt) continue;
-    if(nenLo('Lời Pháp · đoạn '+(s.idx+1))){ LOG('INFO','☸ Lời Pháp đoạn #'+(s.idx+1)+' — app đang ẩn, dịch vụ nền đọc'); }
+    const atMs=dayStartMs()+Math.round(at)*60000, tdLP='Lời Pháp · đoạn '+(s.idx+1);
+    if(nenLo(tdLP)){ LOG('INFO','☸ Lời Pháp đoạn #'+(s.idx+1)+' — app đang ẩn, dịch vụ nền đọc'); }
+    else if(nenDaLo(tdLP,atMs)){ LOG('INFO','☸ Lời Pháp đoạn #'+(s.idx+1)+' ('+hm(s.at)+') nền đã đọc lúc app ẩn — không đọc lại'); }
     else{
-      LOG('INFO','☸ Đọc Lời Pháp đoạn #'+(s.idx+1)+' lúc '+hm(s.at));
+      LOG('INFO','☸ Đọc Lời Pháp đoạn #'+(s.idx+1)+' (lượt '+hm(s.at)+')'+(N-at>=1.5?' — trễ '+Math.round(N-at)+' phút':''));
       speakRaw(txt);
       if(BR&&BR.notify){try{BR.notify('Lời Pháp · đoạn '+(s.idx+1),txt.slice(0,140));}catch(_){}}
     }
@@ -2141,15 +2155,21 @@ function nextAfter(id){const rows=schedule(visible());const k=rows.findIndex(r=>
   return null;}
 function warnOverrun(i){                  /* chạy trễ -> báo ngay sẽ lố sang thẻ cố định nào */
   if(isPlanCard(i)||!Number(i.m)) return;
-  const N=nowMin(), en=N+Number(i.m);
+  const N=nowMin(), con=(run&&run.id===i.id)?Math.round(remainSec()/60):Number(i.m), en=N+con;
+  const V=fxViTri(visible(),x=>Math.max(1,Number(x.m)||0)+ghOf(x.id));
   let hit=null;
   for(const x of visible()){
     if(x.id===i.id||!x.fx||isPlanCard(x)||stOf(x.id)) continue;
-    const at=offOf(x.fx);
-    if(at>N&&at<en&&(!hit||at<hit.at)) hit={x,at};
+    const at=V[x.id]?V[x.id].s:offOf(x.fx);
+    if(at>N&&at<en+GAP&&(!hit||at<hit.at)) hit={x,at};
   }
   if(!hit) return;
-  const lo=Math.round(en-hit.at), lam=Math.max(1,Math.floor(hit.at-N));
+  /* 22/12: trước đây tính tới giờ bắt đầu thẻ sau (11:50) nên ra 224 phút; đúng là tới hết khung của chính
+     thẻ (CVC Sáng hết 11:45) và chừa 5 phút nghỉ. Hai số cộng lại phải đúng bằng phần còn lại. */
+  let moc=hit.at-GAP;
+  if(i.fx&&V[i.id]) moc=Math.min(moc,V[i.id].e);
+  const lam=Math.max(0,Math.floor(moc-N)), lo=Math.max(0,con-lam);
+  if(lo<=0) return;
   const base='⏱ Tới '+hit.x.fx+' em sẽ tạm gác việc này để làm "'+hit.x.t+'" trước. Anh làm được '+lam+' phút';
   if(i.q===1){            /* ★! quan trọng - khẩn cấp: không rút, làm bù phần thiếu */
     toast(base+', còn thiếu '+lo+' phút em sẽ nhắc làm bù ngay sau đó.');
@@ -2176,7 +2196,7 @@ function startRun(id,silent){
   LOG('INFO','Bắt đầu "'+i.t+'" — '+i.m+' phút, '+segs.length+' đoạn'+(i.pn?(' ('+i.pn+' pomodoro)'):''));
   save(); openFocus(); pushPlan(); renderAll();
 }
-function stopRun(say){
+function stopRun(say,khongQuayLai){
   if(!run) return;
   const i=state.items.find(x=>x.id===run.id);
   state.prog=state.prog||{};
@@ -2187,7 +2207,9 @@ function stopRun(say){
   run=null; if(tick){clearInterval(tick);tick=null;}
   save();
   closeFocus(); pushPlan(); renderAll();
-  if(i&&i.fx) resumeAfter(i);
+  /* 22/12 15:20: thẻ cố định đang chạy bị thẻ cố định khác cắt ngang -> trước đây gọi luôn "quay lại việc
+     dang dở" với CHÍNH thẻ vừa bị cắt ("Xong Học Tập rồi, làm bù Học Tập"), giành chỗ chờ của SMTV */
+  if(i&&i.fx&&!khongQuayLai) resumeAfter(i);
 }
 /* ===== GIA HẠN THẺ CỐ ĐỊNH (anh chốt 21/12) =====
    Thẻ cố định KHÔNG bị đẩy, KHÔNG bị gác, KHÔNG bị rút. Hết khung giờ mà chưa xong (đang làm
@@ -2369,7 +2391,14 @@ function clockWatch(){
       const cu=state.items.find(x=>x.id===run.id);
       state.resume={id:run.id,name:cu?cu.t:''};
       LOG('INFO','🔒 '+HM(f)+' cắt ngang "'+(cu?cu.t:'')+'" → ưu tiên "'+i.t+'"'+(tre>2?' (phát hiện trễ '+tre+' phút)':''));
-      stopRun(false);                                  /* tiến độ được lưu lại */
+      /* đang hỏi gia hạn cho chính thẻ bị cắt: thôi hỏi (gia hạn lúc này sẽ đẩy lùi thẻ cố định vừa tới giờ) */
+      if(ghDang&&cu&&ghDang.i.id===cu.id){
+        state.ghHoi=(state.ghHoi&&state.ghHoi.d===d10())?state.ghHoi:{d:d10(),map:{}};
+        state.ghHoi.map[cu.id]=ghDang.E; ghDang=null; ghVe();
+        if(BR&&BR.daTraLoi){ try{ BR.daTraLoi(cu.id); }catch(_){} }
+        LOG('INFO','⏰ Thôi hỏi gia hạn "'+cu.t+'" — đã tới giờ thẻ cố định "'+i.t+'"');
+      }
+      stopRun(false,true);                             /* tiến độ được lưu lại; KHÔNG "quay lại" ngay */
       if(nenDoc1) LOG('INFO','App đang ẩn — dịch vụ nền đã đọc mốc này, lớp web không đọc lại');
       else speak('interrupt',{ten:i.t,cu:cu?cu.t:'việc đang làm',luc:HM(f)});
     }else{
@@ -2406,23 +2435,16 @@ function clockWatch(){
       state.fired.ids.push(key); save();
       const p2=r.part>=2, ten=p2?(r.i.t+' (phần còn lại)'):r.i.t, phut=p2?Math.round(r.en-r.st):Number(r.i.m);
       LOG('INFO',(p2?'↳ Làm tiếp "':'⏰ Tới giờ "')+r.i.t+'" ('+HM(r.st)+(p2?', còn '+phut+' phút':'')+')');
-      if(nenLo((p2?'Làm tiếp: ':'Tới giờ: ')+r.i.t)) LOG('INFO','App đang ẩn — dịch vụ nền đã đọc mốc này, lớp web không đọc lại');
+      const tdTG=(p2?'Làm tiếp: ':'Tới giờ: ')+r.i.t;
+      if(nenLo(tdTG)) LOG('INFO','App đang ẩn — dịch vụ nền đã đọc mốc này, lớp web không đọc lại');
+      else if(nenDaLo(tdTG,dayStartMs()+Math.round(r.st)*60000)) LOG('INFO','Mốc '+HM(r.st)+' "'+r.i.t+'" nền đã đọc lúc app ẩn — lớp web không đọc lại');
       else{ speak('due',{ten,luc:HM(r.st),gio:durVi(phut)});
         if(BR&&BR.notify){try{BR.notify((p2?'Làm tiếp: ':'Tới giờ: ')+r.i.t,HM(r.st)+'–'+HM(r.en)+' · '+phut+' phút');}catch(_){}} }
       if(!run){pending=r.i.id;lastNag=Date.now();}
       break;
     }
   }
-  /* chưa bấm Bắt đầu thì nhắc lại mỗi phút cho tới khi bấm */
-  if(pending&&!run&&!ghDang&&Date.now()-lastNag>=60000){   /* đang hỏi gia hạn thì khỏi nhắc chồng */
-    lastNag=Date.now();
-    const i=state.items.find(x=>x.id===pending);
-    /* hạng 3 là KHÔNG quan trọng – Khẩn cấp; trước đây đọc nhầm thành "Quan trọng và Khẩn cấp" */
-    if(i){ speak(isUrgent(i.q)?'urgentFirst':'waiting',{ten:i.t,hang:QU(i.q).n});
-      if(BR&&BR.notify){try{BR.notify('Vẫn đang chờ: '+i.t,'Bấm Bắt đầu để vào việc');}catch(_){}}
-      LOG('INFO','Nhắc lại (mỗi phút): chưa bấm Bắt đầu "'+i.t+'"'); }
-    else pending=null;
-  }
+  nhacLai();
   /* hết giờ hoãn thì nhắc lại */
   for(const id of Object.keys(snooze)){
     if(Date.now()>=snooze[id]){
@@ -2438,6 +2460,19 @@ function clockWatch(){
   if(!busy){ renderQuest(); renderList(); }
   pushPlan();
 }
+/* chưa bấm Bắt đầu thì nhắc lại mỗi phút cho tới khi bấm (xét mỗi 5 giây để đúng 60 giây) */
+function nhacLai(){
+  if(pending&&!run&&!ghDang&&Date.now()-lastNag>=60000){   /* đang hỏi gia hạn thì khỏi nhắc chồng */
+    lastNag=Date.now();
+    const i=state.items.find(x=>x.id===pending);
+    /* hạng 3 là KHÔNG quan trọng – Khẩn cấp; trước đây đọc nhầm thành "Quan trọng và Khẩn cấp" */
+    if(i){ speak(isUrgent(i.q)?'urgentFirst':'waiting',{ten:i.t,hang:QU(i.q).n});
+      if(BR&&BR.notify){try{BR.notify('Vẫn đang chờ: '+i.t,'Bấm Bắt đầu để vào việc');}catch(_){}}
+      LOG('INFO','Nhắc lại (mỗi phút): chưa bấm Bắt đầu "'+i.t+'"'); }
+    else pending=null;
+  }
+}
+setInterval(()=>{ try{ nhacLai(); }catch(_){} },5000);
 
 /* ---- gửi lịch cho service chạy nền ---- */
 function pushPlan(){
@@ -2469,6 +2504,10 @@ function pushPlan(){
         if(run&&run.id===r.i.id) continue;
         const at=base+Math.round(r.st)*60000;
         if(at<=Date.now()) continue;
+        /* 22/12 12:26–12:31: thẻ ★! trễ được đẩy "từ bây giờ" nên giờ bắt đầu trôi theo từng phút; mỗi lần
+           gửi lịch lại có mốc "Tới giờ" mới -> nền đọc mỗi phút. Thẻ đã báo / đang chờ bấm thì không gửi lại. */
+        const kk=r.i.id+(r.part>=2?'#'+r.part:''), daBao=state.fired&&state.fired.at&&state.fired.at[kk];
+        if(pending===r.i.id||(daBao!=null&&Math.abs(daBao-r.st)<10)) continue;
         if(r.part>=2)       /* phần làm bù cũng phải được nhắc, trước đây bị bỏ qua hoàn toàn */
           ev.push({at,w:1,title:'Làm tiếp: '+r.i.t,text:fill(M('due'),{ten:r.i.t+' (phần còn lại)',luc:HM(r.st),gio:durVi(Math.round(r.en-r.st))})});
         else
@@ -3751,12 +3790,26 @@ document.getElementById('lgClear').addEventListener('click',e=>{
   document.getElementById('lgPath').textContent='Đã xoá nhật ký.';});
 document.getElementById('lgCopy').addEventListener('click',async()=>{
   const el=document.getElementById('lgPath');
-  try{await navigator.clipboard.writeText(logText());el.textContent='Đã chép '+logs.length+' dòng.';}
-  catch(e){el.textContent='Không chép được: '+(e.message||e);}});
+  /* trong app Android: chép bằng ClipboardManager của máy (navigator.clipboard không chạy trong WebView) */
+  if(BR&&BR.copyLog){ try{ const r=String(BR.copyLog(logHeader()));
+      el.textContent=r.indexOf('OK')===0?('Đã chép '+r.slice(3)+'.'):('Không chép được: '+r); }
+    catch(e){ el.textContent='Không chép được: '+(e.message||e); } return; }
+  const t=logText();
+  try{await navigator.clipboard.writeText(t);el.textContent='Đã chép '+t.split('\n').length+' dòng.';}
+  catch(e){ try{ const ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;left:-9999px';
+      document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); ta.remove();
+      el.textContent=ok?('Đã chép '+t.split('\n').length+' dòng.'):('Không chép được: '+(e.message||e)); }
+    catch(e2){ el.textContent='Không chép được: '+(e.message||e); } }});
 document.getElementById('lgSave').addEventListener('click',async()=>{
   const el=document.getElementById('lgPath');
   /* Chép THẲNG file native sang file mới, không đẩy cả chuỗi qua cầu nối JS —
      đẩy chuỗi lớn chính là chỗ làm bản xuất bị cắt cụt giữa chừng. */
+  /* anh tự chọn chỗ lưu; nội dung là file nhật ký đầy đủ, chép ở phía Java */
+  if(BR&&BR.saveLogAs){
+    try{ const r=String(BR.saveLogAs(logHeader()));
+         el.textContent=r.indexOf('OK')===0?('Chọn nơi lưu… (file '+Math.round(Number(r.slice(3))/1024)+' KB, đầy đủ)'):r; }
+    catch(e){ el.textContent='Lưu lỗi: '+(e.message||e); }
+    return;}
   if(BR&&BR.saveLogCopy){
     try{ const p=BR.saveLogCopy(logHeader());
          el.textContent=(p&&p.indexOf('Lỗi')===0)?p:('Đã lưu đầy đủ: '+p); }
@@ -3987,7 +4040,10 @@ addEventListener('claude:export',e=>{
     'Lặp':repLabel(i).replace(/^[^ ]+ /,'')})));});
 
 /* ===================== KHỞI ĐỘNG ===================== */
-addEventListener('visibilitychange',()=>{ if(!document.hidden){ if(run) step(); clockWatch(); render(); } else { try{ save(); }catch(_){} } });
+addEventListener('visibilitychange',()=>{
+  if(!document.hidden){ if(anTu!=null){ khoangAn.push([anTu,Date.now()]); if(khoangAn.length>20) khoangAn.shift(); anTu=null; }
+    if(run) step(); clockWatch(); render(); }
+  else { anTu=Date.now(); try{ save(); }catch(_){} } });
 addEventListener('pagehide',()=>{ try{ save(); }catch(_){} });
 function start(d){
   if(d&&Array.isArray(d.items)) state={...state,...d,voice:{...state.voice,...(d.voice||{})}};

@@ -32,13 +32,14 @@ public class QuestService extends Service {
     /* moc da doc (gio|tieu de): lich gui lai van chua moc vua qua thi khong doc lan nua */
     private final java.util.HashMap<String, Long> daDoc = new java.util.HashMap<>();
     private static final int RQ_BASE = 7000;
-    private static final int MAX_ALARM = 48;
+    private static final int MAX_ALARM = 150;   /* 22/12: 48 làm rơi mốc thứ 49 trở đi (nhận 53–60 mốc) */
 
     static class Ev { long at; String title; String text; boolean fired; boolean wake; String hoi; }
     static final String ACT_TRA_LOI = "com.nhipngay.app.TRA_LOI";
     /* thẻ cố định hết giờ đang chờ anh chọn gia hạn / hủy — nhắc mỗi phút tới khi anh chọn */
     private String hoiCho = null, hoiTitle = "", hoiText = "";
     private String lichCuoi = ""; private long lichGhiLuc = 0;
+    private final java.util.HashMap<String, Long> daDocTieuDe = new java.util.HashMap<>();
     private Runnable hoiLap = null;
 
     private boolean appOnTop = false;
@@ -220,6 +221,17 @@ public class QuestService extends Service {
         daDoc.put(khoa, e.at);
         /* app đang hiện thì lớp web đã đọc rồi — nền im để khỏi đọc hai lần */
         if (e.hoi != null) { batDauHoi(e); updateOngoing(); return; }
+        /* chặn đọc lặp: cùng một "Tới giờ: X" đã đọc trong 10 phút qua thì không đọc lại
+           (22/12 12:26–12:31: thẻ trễ có giờ bắt đầu trôi theo phút, mỗi phút một mốc mới) */
+        if (e.title != null && e.title.startsWith("Tới giờ:")) {
+            Long truoc = daDocTieuDe.get(e.title);
+            long bay = System.currentTimeMillis();
+            if (truoc != null && bay - truoc < 10 * 60000L) {
+                MainActivity.log(this, "[" + gio() + "] NỀN   Bỏ qua \"" + e.title + "\" — đã đọc lúc " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(truoc)));
+                return;
+            }
+            daDocTieuDe.put(e.title, bay);
+        }
         /* 22/12 07:00: app ẩn, máy tắt màn hình -> máy chặn mạng của app nền; Edge lỗi ngay
            ("speech.platform.bing.com" = không phân giải được tên máy chủ), câu nhắc phải chờ rồi mới
            chuyển giọng máy, và nhật ký ghi "đọc: CÓ" dù không biết có đọc thật không.

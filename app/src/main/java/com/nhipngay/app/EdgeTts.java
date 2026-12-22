@@ -267,6 +267,9 @@ public final class EdgeTts {
             } catch (SkewException se) {
                 skew += se.serverMinusClient;          /* đồng hồ máy lệch: chỉnh rồi thử lại 1 lần */
                 last = new IOException("HTTP 403 (đã chỉnh lệch giờ " + Math.round(se.serverMinusClient) + "s)");
+            } catch (java.net.SocketException | java.io.EOFException | javax.net.ssl.SSLException ex) {
+                /* 22/12: "Connection reset" lúc 11:33, 11:45, 11:48 — mạng chập chờn: thử lại 1 lần */
+                last = new IOException(ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage());
             }
         }
         throw last;

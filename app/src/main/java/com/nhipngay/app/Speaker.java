@@ -25,7 +25,7 @@ public class Speaker {
     private static String nhanCuoi = "";       /* câu vừa giao cho bộ đọc — để ghi nhật ký đọc xong/lỗi */
     private static void ghi(String s) {
         try { if (appCtx != null) MainActivity.log(appCtx, "[" + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
-                .format(new java.util.Date()) + "] NỀN   " + s); } catch (Throwable ignored) { }
+                .format(new java.util.Date()) + "] ĐỌC   " + s); } catch (Throwable ignored) { }   /* cả lớp web lẫn nền đều qua đây: không ghi "NỀN" nữa */
     }
 
     public static synchronized void init(Context ctx) {
@@ -122,15 +122,23 @@ public class Speaker {
             float v = Math.max(0.05f, Math.min(1f, vol));
             p.setVolume(v, v);
             final java.io.File ff = f;
+            final int dai = mp3.length;
             p.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
                 @Override public void onCompletion(android.media.MediaPlayer m) {
                     try { ff.delete(); } catch (Throwable ignored) { }
+                    ghi("Edge đọc XONG");
+                }
+            });
+            p.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
+                @Override public boolean onError(android.media.MediaPlayer m, int what, int extra) {
+                    ghi("Edge LỖI khi phát (" + what + "/" + extra + ")"); return false;
                 }
             });
             p.prepare();
             grabFocus();
             p.start();
             mp = p;
+            ghi("Edge BẮT ĐẦU phát (" + (dai / 1024) + " KB, " + Math.round(p.getDuration() / 1000.0) + " giây)");
             return true;
         } catch (Throwable t) {
             edgeLoiCuoi = "Phát MP3 lỗi: " + t.getClass().getSimpleName();
