@@ -34,7 +34,21 @@ public class QuestService extends Service {
     private static final int RQ_BASE = 7000;
     private static final int MAX_ALARM = 150;   /* 22/12: 48 làm rơi mốc thứ 49 trở đi (nhận 53–60 mốc) */
 
-    static class Ev { long at; String title; String text; boolean fired; boolean wake; String hoi; }
+    static class Ev { long at; String title; String text; boolean fired; boolean wake; String hoi; String xong; }
+    /* đã đọc mốc này chưa: cùng tiêu đề, cùng câu (hoặc cùng mốc "xong thẻ") và lệch nhau dưới 90 giây.
+       Trước đây so khớp đúng từng mili-giây: mốc "xong thẻ" tính lại mỗi lần app gửi lịch nên lệch vài trăm
+       mili-giây -> báo thức đặt lại -> đọc lần nữa (log 22/12 20:12:50 và 20:12:51). */
+    private final java.util.HashMap<String, String> daDocCau = new java.util.HashMap<>();
+    private boolean daDocRoi(Ev e) {
+        for (java.util.Map.Entry<String, Long> en : daDoc.entrySet()) {
+            String k = en.getKey(); int p = k.indexOf('|');
+            if (p < 0 || !k.substring(p + 1).equals(e.title)) continue;
+            if (Math.abs(en.getValue() - e.at) >= 90000L) continue;
+            String cau = daDocCau.get(k);
+            if (e.xong != null || cau == null || cau.equals(e.text)) return true;
+        }
+        return false;
+    }
     static final String ACT_TRA_LOI = "com.nhipngay.app.TRA_LOI";
     static final String ACT_VIS = "com.nhipngay.app.VIS";
     /* thẻ cố định hết giờ đang chờ anh chọn gia hạn / hủy — nhắc mỗi phút tới khi anh chọn */
@@ -160,7 +174,8 @@ public class QuestService extends Service {
                 /* chi moc SANG THE MOI moi duoc bat sang man hinh */
                 e.wake = o.optBoolean("w", false);
                 e.hoi = o.has("hoi") ? o.optString("hoi", null) : null;
-                if (daDoc.containsKey(e.at + "|" + e.title)) e.fired = true;
+                e.xong = o.has("xong") ? o.optString("xong", null) : null;
+                if (daDocRoi(e)) e.fired = true;
                 if (e.at > System.currentTimeMillis() - 60000) events.add(e);
             }
         } catch (Throwable ignored) { }
@@ -221,11 +236,18 @@ public class QuestService extends Service {
         if (e.fired) return;
         e.fired = true;
         String khoa = e.at + "|" + e.title;
-        if (daDoc.containsKey(khoa)) return;
+        if (daDocRoi(e)) return;
         long bo = System.currentTimeMillis() - 6 * 3600000L;
         java.util.Iterator<java.util.Map.Entry<String, Long>> itr = daDoc.entrySet().iterator();
-        while (itr.hasNext()) if (itr.next().getValue() < bo) itr.remove();
-        daDoc.put(khoa, e.at);
+        while (itr.hasNext()) { java.util.Map.Entry<String, Long> en = itr.next(); if (en.getValue() < bo) { daDocCau.remove(en.getKey()); itr.remove(); } }
+        daDoc.put(khoa, e.at); daDocCau.put(khoa, e.text);
+        /* thẻ đã chạy hết giờ (xong) thì thôi hỏi gia hạn thẻ đó
+           (log 22/12: Thể dục xong 18:17 mà nền vẫn hỏi gia hạn mỗi phút tới 18:42) */
+        if (e.xong != null && e.xong.equals(hoiCho)) {
+            hoiCho = null;
+            if (hoiLap != null && h != null) h.removeCallbacks(hoiLap);
+            MainActivity.log(this, "[" + gio() + "] NỀN   \"" + e.title + "\" đã chạy hết giờ — thôi hỏi gia hạn");
+        }
         /* app đang hiện thì lớp web đã đọc rồi — nền im để khỏi đọc hai lần */
         if (e.hoi != null) { batDauHoi(e); updateOngoing(); return; }
         /* chặn đọc lặp: cùng một "Tới giờ: X" đã đọc trong 10 phút qua thì không đọc lại
@@ -276,6 +298,9 @@ public class QuestService extends Service {
         if (hoiLap != null && h != null) h.removeCallbacks(hoiLap);
         hoiLap = new Runnable() { @Override public void run() {
             if (hoiCho == null) return;
+            /* đang đọc câu khác (Lời Pháp, tới giờ…) thì chờ đọc xong mới hỏi — trước đây câu hỏi cắt ngang
+               (log 22/12 17:52:00 Lời Pháp đoạn 28 bị cắt sau 1 giây, 18:22:00 "Tới giờ Quán Sáng 1h" sau 4 giây) */
+            if (!appOnTop && Speaker.dangDoc()) { if (h != null) h.postDelayed(this, 5000L); return; }
             if (!appOnTop) {
                 moApp();
                 alert(hoiTitle, hoiText, true);

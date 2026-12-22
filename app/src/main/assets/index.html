@@ -1816,8 +1816,8 @@ const khoangAn=[]; let anTu=null;
 try{ if(typeof document!=='undefined'&&document.visibilityState!=='visible') anTu=Date.now(); }catch(_){}
 function nenDaLo(title,atMs){
   try{
-    const k=title+'|'+Math.round(atMs/60000);
-    if(!(k in daGiaoNen)) return false;
+    const m=Math.round(atMs/60000);       /* lệch vài giây có thể nhảy sang phút bên cạnh */
+    if(![m-1,m,m+1].some(x=>(title+'|'+x) in daGiaoNen)) return false;
     if(anTu!=null&&atMs>=anTu-1000) return true;
     return khoangAn.some(([a,b])=>atMs>=a-1000&&atMs<=b+1000);
   }catch(_){ return false; }
@@ -2187,6 +2187,20 @@ function warnOverrun(i){                  /* chạy trễ -> báo ngay sẽ lố
     LOG('INFO','Chạy trễ "'+i.t+'": có thể rút còn '+lam+' phút, hoặc làm bù '+lo+' phút sau');
   }
 }
+/* 22/12 21:05: Ôm Vợ 60 phút mà bấm ▶ lại chạy từ 10 phút — phần "đang dở" của HÔM TRƯỚC (bị thẻ 22:00 cắt
+   ngang còn 10 phút) không bao giờ bị xoá, sang hôm sau vẫn "chạy tiếp". Nay phần đang dở chỉ có giá trị trong ngày. */
+function progOf(id){ const p=(state.prog||{})[id]; return p&&p.d===d10()?p:null; }
+function donProg(){
+  if(!state.prog) return;
+  for(const id of Object.keys(state.prog)){
+    const p=state.prog[id];
+    if(!p.d){                     /* bản cũ chưa ghi ngày: chỉ giữ nếu hôm nay thẻ này có bấm ▶ */
+      if(state.rec&&state.rec.d===d10()&&state.rec.bd&&state.rec.bd[id]) p.d=d10();
+      else { delete state.prog[id]; LOG('INFO','Bỏ phần đang dở cũ của "'+((state.items.find(x=>x.id===id)||{t:id}).t)+'" (không phải của hôm nay)'); continue; }
+    }
+    if(p.d!==d10()) delete state.prog[id];
+  }
+}
 function startRun(id,silent){
   const i=state.items.find(x=>x.id===id); if(!i) return;
   if(isPlanCard(i)){ openPlan(id); return; }       /* thẻ Lên Lịch: mở bảng, không đếm ngược */
@@ -2194,7 +2208,7 @@ function startRun(id,silent){
   if(run) stopRun(false);
   pending=null; delete snooze[id];
   const segs=segsOf(i);
-  const pr=(state.prog||{})[id];                 /* chạy tiếp từ chỗ đang dở */
+  const pr=progOf(id);                           /* chạy tiếp từ chỗ đang dở (chỉ của hôm nay) */
   const idx=pr&&pr.idx<segs.length?pr.idx:0;
   const left=pr&&pr.left>0?pr.left:segs[idx][1]*60;
   run={id,segs,idx,endAt:Date.now()+left*1000,paused:false,pLeft:0,worked:pr?(pr.worked||0):0,warned:false,startMin:nowMin()};
@@ -2211,7 +2225,7 @@ function stopRun(say,khongQuayLai){
   if(!run) return;
   const i=state.items.find(x=>x.id===run.id);
   state.prog=state.prog||{};
-  state.prog[run.id]={idx:run.idx,left:segLeft(),worked:run.worked};   /* nhớ để lần sau chạy tiếp */
+  state.prog[run.id]={idx:run.idx,left:segLeft(),worked:run.worked,d:d10()};   /* nhớ để lần sau chạy tiếp */
   save();
   if(say&&i) speak('stop',{ten:i.t});
   LOG('INFO','Dừng'+(i?' "'+i.t+'"':''));
@@ -2229,28 +2243,38 @@ function stopRun(say,khongQuayLai){
 const GH_MAX=15, GH_HOI_TOI_DA=60;   /* chỉ hỏi thẻ vừa hết giờ trong vòng 60 phút */
 function ghOf(id){ const g=state.gh; return (g&&g.d===d10()&&g.map&&g.map[id])||0; }
 /* giờ thực hiện thật của thẻ đã bấm ▶: từ lúc bấm ▶ lần đầu tới lúc xong (hoặc lần cuối còn chạy) */
-function recThat(id){
+const phutCua=ms=>nowMin()-(Date.now()-ms)/60000;     /* mốc thời gian (ms) -> phút kể từ Bắt đầu ngày */
+function recThat(id,lucXong){
   const bd=state.rec&&state.rec.d===d10()&&state.rec.bd&&state.rec.bd[id]; if(!bd) return null;
-  const e=(run&&run.id===id)?nowMin():(Number(bd.e)||nowMin());
+  const e=lucXong!=null?phutCua(lucXong):((run&&run.id===id)?nowMin():(Number(bd.e)||nowMin()));
   return {s:Number(bd.s),e:Math.max(e,Number(bd.s)),t:1};
 }
-function finishItem(id,how){
+/* câu đọc khi xong thẻ — dùng CHUNG cho lớp web và mốc gửi nền, để hai bên đọc đúng một câu */
+function cauXong(id,nx,conLai){
+  const i=state.items.find(x=>x.id===id)||{t:''};
+  if(!nx&&conLai===0) return ['allDone',{ten:i.t}];
+  if(!nx) return ['done',{ten:i.t,nghi:GAP,tiep:'việc còn lại'}];
+  if(nx.i.fx) return ['doneFixed',{ten:i.t,tiep:nx.i.t,luc:nx.i.fx}];
+  return ['done',{ten:i.t,nghi:GAP,tiep:nx.i.t}];
+}
+function finishItem(id,how,opt){
+  opt=opt||{};
   const i=state.items.find(x=>x.id===id); if(!i) return;
   const rows=schedule(visible()), r=rows.find(x=>x.i.id===id);
   (state.hist[d10()]=state.hist[d10()]||{})[id]=how;
   if(state.prog) delete state.prog[id];
-  state.rec.map[id]=recThat(id)||{s:r?r.st:nowMin(),e:nowMin()};
+  state.rec.map[id]=recThat(id,opt.luc)||{s:r?r.st:nowMin(),e:nowMin()};
   const resumeI=state.resume?state.items.find(x=>x.id===state.resume.id):null;
   const nx=nextAfter(id)||((resumeI&&!stOf(resumeI.id))?{i:resumeI,st:nowMin()}:null);
   const conLai=visible().filter(x=>x.id!==id&&!stOf(x.id)&&!isPlanCard(x)).length;
   const wasLate=r&&r.i.fx&&nowMin()>offOf(r.i.fx)+Number(i.m);
   run=null; if(tick){clearInterval(tick);tick=null;}
   if(how==='done'){
-    LOG('INFO','✓ Hoàn thành "'+i.t+'"'+(nx?' → kế: '+nx.i.t:' (hết ngày)'));
-    if(!nx&&conLai===0) speak('allDone',{ten:i.t});
-    else if(!nx) speak('done',{ten:i.t,nghi:GAP,tiep:'việc còn lại'});
-    else if(nx.i.fx) speak('doneFixed',{ten:i.t,tiep:nx.i.t,luc:nx.i.fx});
-    else speak('done',{ten:i.t,nghi:GAP,tiep:nx.i.t});
+    LOG('INFO','✓ Hoàn thành "'+i.t+'"'+(nx?' → kế: '+nx.i.t:' (hết ngày)')+(opt.luc&&Date.now()-opt.luc>90000?' · hết giờ lúc '+new Date(opt.luc).toTimeString().slice(0,5):''));
+    /* 22/12 20:12: nền đã đọc "Đã xong …" lúc app ẩn, mở app lên lớp web đọc thêm câu khác đè lên */
+    const tdX=i.t, nenRoi=opt.tuDong&&(nenLo(tdX)||(opt.luc&&nenDaLo(tdX,opt.luc)));
+    if(nenRoi) LOG('INFO','Xong "'+i.t+'" — dịch vụ nền đã đọc câu báo xong, lớp web không đọc lại');
+    else { const [k,v]=cauXong(id,nx,conLai); speak(k,v); }
     /* câu "đã trễ, em đẩy các nhiệm vụ phía sau" không còn đúng: thẻ cố định không đẩy thẻ nào nữa
        (anh chốt 21/12 — quá giờ thì hỏi gia hạn/hủy/hoàn thành) */
   }else{
@@ -2267,7 +2291,7 @@ function resumeAfter(justDone){
   state.resume=null; save();
   const i=state.items.find(x=>x.id===R.id);
   if(!i||stOf(i.id)) return;
-  const pr=(state.prog||{})[i.id];
+  const pr=progOf(i.id);
   const con=pr?Math.max(1,Math.round(pr.left/60)):Number(i.m);
   LOG('INFO','↩ Quay lại việc dang dở "'+i.t+'" — còn '+con+' phút');
   setTimeout(()=>{
@@ -2281,7 +2305,8 @@ function step(){
   if(!run) return;
   if(Date.now()-luuRunLuc>=15000){ luuRunLuc=Date.now(); save(); }   /* app bị tắt bất ngờ vẫn nhớ chỗ đang chạy */
   const i=state.items.find(x=>x.id===run.id); if(!i){stopRun(false);return;}
-  { const bd=state.rec&&state.rec.d===d10()&&state.rec.bd&&state.rec.bd[run.id]; if(bd) bd.e=nowMin(); }
+  { const bd=state.rec&&state.rec.d===d10()&&state.rec.bd&&state.rec.bd[run.id];
+    if(bd&&(run.paused||Date.now()<run.endAt)) bd.e=nowMin(); }
   if(run.paused){ paintRun(); return; }
   const seg=run.segs[run.idx];
   let left=segLeft();
@@ -2292,9 +2317,12 @@ function step(){
   while(left<=0){
     if(run.segs[run.idx][0]==='w') run.worked+=run.segs[run.idx][1];
     run.idx++;
-    if(run.idx>=run.segs.length){ finishItem(i.id,'done'); return; }
+    /* app ẩn, trình chạy bị máy treo: tới lúc mở app mới xử lý. Đoạn kế tính từ lúc đoạn trước HẾT
+       (không phải từ lúc mở app), và giờ xong là lúc hết giờ thật (log 22/12: Thể dục hết 18:17, 18:42 mới mở app) */
+    const hetLuc=Math.min(run.endAt,Date.now());
+    if(run.idx>=run.segs.length){ finishItem(i.id,'done',{tuDong:1,luc:hetLuc}); return; }
     const nx=run.segs[run.idx];
-    run.endAt=Date.now()+nx[1]*60000; run.warned=false;
+    run.endAt=hetLuc+nx[1]*60000; run.warned=false;
     left=segLeft();
     if(nx[0]==='b') speak(nx[1]>=POM.lb?'breakLong':'breakShort',{phut:run.worked,nghi:nx[1]});
     else speak('breakEnd',{ten:i.t});
@@ -2376,10 +2404,12 @@ function ghWatch(){
   }
 }
 function clockWatch(){
+  /* 22/12 18:42: Thể dục đã chạy hết lúc 18:17 (app ẩn), mở app lên lại bị hỏi gia hạn trước khi kịp ghi xong */
+  if(run&&!run.paused&&Date.now()>=run.endAt){ try{ step(); }catch(e){ LOG('ERROR','Cập nhật thẻ đang chạy lỗi: '+(e.message||e)); } }
   try{ ghWatch(); }catch(e){ LOG('ERROR','Hỏi gia hạn lỗi: '+(e.message||e)); }
   DAYSTART=startMin(); todayDow=ngayGoiTen().getDay();
   applyPending();
-  if(state.rec.d!==d10()){ state.rec={d:d10(),map:{}}; state.fired={d:d10(),ids:[],at:{},n:{}}; save(); }
+  if(state.rec.d!==d10()){ donProg(); state.rec={d:d10(),map:{}}; state.fired={d:d10(),ids:[],at:{},n:{}}; save(); }
   const N=nowMin();
 
   /* --- thẻ 🔒 tới giờ: cắt ngang việc đang chạy, làm nó trước --- */
@@ -2510,7 +2540,9 @@ function pushPlan(){
         ev.push({at:acc,title:i.t,text:s[0]==='b'?fill(M(s[1]>=POM.lb?'breakLong':'breakShort'),{phut:lam,nghi:s[1]}):fill(M('breakEnd'),{ten:i.t})});
         acc+=s[1]*60000;
       }
-      ev.push({at:acc,title:i.t,text:fill(M('done'),{ten:i.t,nghi:GAP,tiep:(nextAfter(run.id)||{i:{t:'nghỉ'}}).i.t})});
+      { const conLai=visible().filter(x=>x.id!==run.id&&!stOf(x.id)&&!isPlanCard(x)).length;
+        const [k,v]=cauXong(run.id,nextAfter(run.id),conLai);
+        ev.push({at:acc,title:i.t,xong:run.id,text:fill(M(k),v)}); }
     }
     /* mốc "tới giờ" của các thẻ phía sau LUÔN được gửi, kể cả khi đang chạy một thẻ khác —
        nếu không, đang chạy mà chuyển sang app khác thì không còn gì để báo */
@@ -4090,6 +4122,7 @@ function start(d){
       pushPlan(); renderAll();
     } else if(R) { state.runNow=null; }
   }catch(e){ LOG('ERROR','Khôi phục thẻ đang chạy lỗi: '+(e.message||e)); }
+  try{ if(state.rec&&state.rec.d===d10()) donProg(); }catch(e){ LOG('ERROR','Dọn phần đang dở lỗi: '+(e.message||e)); }
   clockWatch(); autoArchive();
   setInterval(clockWatch,20000);
   setInterval(autoArchive,300000);

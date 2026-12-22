@@ -82,6 +82,12 @@ public class Speaker {
         String n = text.length() > 60 ? text.substring(0, 60) + "…" : text;
         ghi("Bỏ qua (" + cach + "): câu này vừa bắt đầu đọc " + Math.round((System.currentTimeMillis() - cauVuaLuc) / 1000.0) + " giây trước — " + n);
     }
+    /** Có tiếng đang phát (Edge hoặc giọng máy) không. */
+    static synchronized boolean dangDoc() {
+        try { if (mp != null && mp.isPlaying()) return true; } catch (Throwable ignored) { }
+        try { if (tts != null && ready && tts.isSpeaking()) return true; } catch (Throwable ignored) { }
+        return false;
+    }
     private static void dungMp3() {
         if (mp != null) { try { mp.stop(); } catch (Throwable ignored) { } try { mp.release(); } catch (Throwable ignored) { } mp = null; }
     }
