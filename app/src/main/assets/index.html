@@ -653,6 +653,7 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
     <div class="gbar" id="goalBar"></div>
     <div class="gsum" id="goalSum">—</div>
     <div id="goalList"></div>
+    <button type="button" class="plus" id="gAddCat" style="width:100%;margin-top:10px">＋ Thêm phân loại</button>
   </div>
 
   <div class="vsec">
@@ -726,6 +727,7 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 .cats button .dot{width:9px;height:9px;border-radius:3px;flex:0 0 auto}
 .cats button span.nm2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .cats button.plus{grid-column:1/-1;border-style:dashed;color:var(--tx);justify-content:center}
+#gAddCat{min-height:48px;border:1.5px dashed #3a4456;border-radius:14px;background:transparent;color:var(--tx);font:inherit;font-size:15px;font-weight:600}
 .quadpick{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .quadpick button{background:var(--s2);border:1.5px solid var(--bd);border-radius:13px;padding:11px 9px;text-align:left;color:var(--mu);line-height:1.3}
 .quadpick button .sy{font-size:16px;font-weight:800;letter-spacing:1px;display:block;margin-bottom:3px}
@@ -1795,7 +1797,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='19.2';
+const APPVER='19.3';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -3051,7 +3053,7 @@ function setTab(t){
   renderQuest();
   /* khoá dọc toàn app, riêng Theo dõi tuần cho xoay ngang để xem bảng rộng */
   if(BR&&BR.orient){try{BR.orient(t!=='habit');}catch(_){}}
-  if(t==='set'){ try{ logPaintAt=0; logVeDay=true; paintLog(); }catch(_){} }
+  if(t==='set'){ try{ paintGoals(); }catch(_){} try{ logPaintAt=0; logVeDay=true; paintLog(); }catch(_){} }
   if(location.hash.slice(1)!==t) history.replaceState(null,'','#'+t);
 }
 document.querySelectorAll('[role=tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
@@ -3400,7 +3402,7 @@ document.getElementById('cMine').addEventListener('click',e=>{
   state.cats=(state.cats||[]).filter(c=>c.k!==k);
   if(form.k===k)form.k='cv';
   LOG('INFO','Xoá phân loại tự thêm');
-  paintCatSheet();paintForm();render();});
+  paintCatSheet();paintForm();render();paintGoals();});
 document.getElementById('cSave').addEventListener('click',()=>{
   const n=document.getElementById('cName').value.trim();
   if(!n){document.getElementById('cWarn').textContent='Hãy đặt tên cho phân loại.';document.getElementById('cName').focus();return;}
@@ -3409,7 +3411,10 @@ document.getElementById('cSave').addEventListener('click',()=>{
   state.cats=(state.cats||[]).concat({k,n,c:cForm.c,q:cForm.q});
   form.k=k;form.q=cForm.q;touchedQ=false;
   LOG('INFO','Thêm phân loại "'+n+'"');
-  closeCatSheet();paintForm();render();});
+  /* 22/12: trước đây chỉ vẽ lại bảng Thêm thẻ, bảng "Giờ ước lượng" bên Cài đặt chỉ cập nhật khi mở lại app */
+  closeCatSheet();paintForm();render();paintGoals();});
+/* nút Thêm phân loại bên Cài đặt: dùng CHUNG bảng thêm phân loại với Thêm thẻ -> hai bên luôn đồng bộ */
+document.getElementById('gAddCat').addEventListener('click',()=>openCatSheet());
 
 /* ===================== CHẠM THẺ + KÉO THẢ ===================== */
 document.getElementById('questWrap').addEventListener('click',e=>{
