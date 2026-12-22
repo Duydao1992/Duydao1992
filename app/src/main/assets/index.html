@@ -2378,7 +2378,8 @@ function clockWatch(){
     /* trước đây chỉ ghi mã thẻ, vòng "tới giờ" bên dưới xem MỐC GIỜ nên đọc thêm lần nữa */
     state.fired.at=state.fired.at||{}; state.fired.n=state.fired.n||{};
     state.fired.at[i.id]=r.st; state.fired.n[i.id]=(state.fired.n[i.id]||0)+1;
-    const nenDoc1=nenLo('Tới giờ: '+i.t);
+    /* nền đang đọc (app ẩn) HOẶC nền đã đọc lúc app ẩn mà giờ mới mở lên -> lớp web không đọc lại */
+    const nenDoc1=nenLo('Tới giờ: '+i.t)||nenDaLo('Tới giờ: '+i.t,dayStartMs()+Math.round(f)*60000);
     if(run&&run.id===i.id){ save(); break; }
     /* anh tự bấm ▶ một thẻ khác SAU giờ bắt đầu của thẻ cố định (vd 07:43 ăn sáng giữa khung CVC Sáng 07:00):
        đó là anh chủ động chọn -> không cắt ngang thẻ anh vừa bấm. Chỉ cắt thẻ đã chạy từ TRƯỚC giờ cố định. */

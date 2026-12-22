@@ -18,7 +18,7 @@ android {
         applicationId "com.nhipngay.app"
         minSdk 24
         targetSdk 34
-        versionCode 102
+        versionCode 103
         versionName "19.4"
     }
 
