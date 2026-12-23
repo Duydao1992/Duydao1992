@@ -340,7 +340,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface public void plan2(String eventsJson, String title, boolean bg,
                                                double vol, double rate, String voice, boolean appVisible) {
-            ttsVol = (float) (vol > 0 ? vol : 0.9);
+            ttsVol = (float) (vol >= 0 && vol <= 1 ? vol : 0.9);   /* 0% là 0%, không đổi thành 90% (23/12) */
             ttsRate = (float) (rate > 0 ? rate : 1);
             ttsVoice = voice == null ? "" : voice;
             appOnTop = appVisible;

@@ -1818,7 +1818,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='19.8';
+const APPVER='19.9';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -1868,7 +1868,7 @@ function edgeSpeak(text){
     return new Promise((res,rej)=>{
       const id='e'+Date.now()+Math.random().toString(36).slice(2,6);
       edgeCho[id]={res,rej,t:setTimeout(()=>{ if(edgeCho[id]){ delete edgeCho[id]; rej(new Error('Timeout')); } },10000)};
-      try{ BR.edgeSpeak(id,text,state.voice.edgeVoice||'vi-VN-HoaiMyNeural',Number(state.voice.rate)||1,Number(state.voice.vol)||0.9); }
+      try{ BR.edgeSpeak(id,text,state.voice.edgeVoice||'vi-VN-HoaiMyNeural',Number(state.voice.rate)||1,volNow()); }
       catch(e){ clearTimeout(edgeCho[id].t); delete edgeCho[id]; rej(e); }
     });
   }
@@ -1897,7 +1897,7 @@ function edgeSpeak(text){
             if(!chunks.length) return reject(new Error('NoAudio'));
             if(curAudio){try{curAudio.pause();}catch(_){}}
             const a=new Audio(URL.createObjectURL(new Blob(chunks,{type:'audio/mpeg'})));
-            a.volume=state.voice.vol;curAudio=a;
+            a.volume=volNow();curAudio=a;
             a.play().then(resolve).catch(()=>reject(new Error('AudioPlayBlocked')));
           }
         }else{
@@ -1910,14 +1910,14 @@ function edgeSpeak(text){
 }
 function nativeSpeak(text){
   if(!BR||!BR.speak) return false;
-  try{ BR.speak(text,state.voice.vol,state.voice.rate,state.voice.devVoice||''); return true; }
+  try{ BR.speak(text,volNow(),state.voice.rate,state.voice.devVoice||''); return true; }
   catch(e){ LOG('ERROR','TTS native lỗi: '+(e.message||e)); return false; }
 }
 function webSpeak(text){
   try{
     if(!('speechSynthesis' in window)) return false;
     const u=new SpeechSynthesisUtterance(text);
-    u.lang='vi-VN';u.volume=state.voice.vol;u.rate=state.voice.rate;
+    u.lang='vi-VN';u.volume=volNow();u.rate=state.voice.rate;
     const v=(speechSynthesis.getVoices()||[]).find(x=>x.voiceURI===state.voice.devVoice);
     if(v) u.voice=v;
     speechSynthesis.cancel();speechSynthesis.speak(u);
@@ -1925,6 +1925,9 @@ function webSpeak(text){
   }catch(e){ LOG('ERROR','Giọng web lỗi: '+(e.message||e)); return false; }
 }
 const fill=(tpl,v)=>String(tpl).replace(/\{(\w+)\}/g,(m,k)=>v&&v[k]!=null?v[k]:'');
+/* âm lượng đọc 0–1 theo thanh Âm lượng. 23/12: trước đây viết "vol||0.9" nên kéo về 0% thì Edge và dịch vụ nền
+   (Lời Pháp lúc app ẩn) vẫn đọc 90%, chỉ giọng máy lúc mở app là nhỏ lại. */
+function volNow(){ const v=Number(state.voice&&state.voice.vol); return isFinite(v)?Math.max(0,Math.min(1,v)):0.9; }
 async function speakOut(txt){
   if(dungHet()) return;
   /* Edge hỏng thì nhớ luôn, khỏi mỗi câu lại chờ mạng rồi mới nhảy sang giọng máy */
@@ -2678,7 +2681,7 @@ function pushPlan(){
     /* app đang hiện thì lớp web đọc, nền phải im — nếu không một mốc bị đọc HAI lần */
     const hienRa=(typeof document!=='undefined'&&document.visibilityState==='visible');
     if(BR.voiceCfg){ try{ BR.voiceCfg(V.engine==='edge'?'edge':'device',V.edgeVoice||'vi-VN-HoaiMyNeural'); }catch(_){} }
-    if(BR.plan2) BR.plan2(js,ten,!!V.bg,Number(V.vol)||0.9,Number(V.rate)||1,V.devVoice||'',hienRa);
+    if(BR.plan2) BR.plan2(js,ten,!!V.bg,volNow(),Number(V.rate)||1,V.devVoice||'',hienRa);
     else BR.plan(js,ten,!!V.bg);
     const moc=gui[0], ky=gui.length+'|'+(moc?Math.round(moc.at/60000)+'|'+moc.title:'');
     if(ky!==lastPlanKey){            /* chỉ ghi khi lịch đổi, không thì tràn nhật ký */
@@ -3815,6 +3818,8 @@ document.getElementById('vVol').addEventListener('input',e=>{
   document.getElementById('vVolN').textContent=e.target.value+'%';
   if(curAudio)try{curAudio.volume=state.voice.vol;}catch(_){}
   save();});
+/* thả tay khỏi thanh âm lượng: báo ngay cho dịch vụ nền (Lời Pháp / báo giờ lúc app ẩn) dùng mức mới */
+document.getElementById('vVol').addEventListener('change',()=>{ save(); pushPlan(); LOG('INFO','Âm lượng đọc: '+Math.round(volNow()*100)+'% (áp dụng cho mọi câu đọc, cả Lời Pháp và lúc app ẩn)'); });
 document.getElementById('vRate').addEventListener('input',e=>{
   state.voice.rate=Number(e.target.value)/100;
   document.getElementById('vRateN').textContent=state.voice.rate.toFixed(1)+'×';save();});
