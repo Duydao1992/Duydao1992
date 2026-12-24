@@ -1099,7 +1099,7 @@ const runSnap=()=>{ try{ return run?{d:d10(),id:run.id,segs:run.segs,idx:run.idx
   catch(_){ return state.runNow||null; } };
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({items:state.items,cats:state.cats,start:state.start,
   voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded,arch:state.arch,goals:state.goals,prog:state.prog,dharma:state.dharma,pend:state.pend,autoP:state.autoP,chk:state.chk,
-  gh:state.gh,ghHoi:state.ghHoi,keoQua:state.keoQua,keep:state.keep,resume:state.resume,dungHet:state.dungHet||null,runNow:runSnap()}));}
+  gh:state.gh,ghHoi:state.ghHoi,keoQua:state.keoQua,ghim:state.ghim||null,keep:state.keep,resume:state.resume,dungHet:state.dungHet||null,runNow:runSnap()}));}
   catch(e){try{LOG('ERROR','Không lưu được dữ liệu: '+(e.message||e));}catch(_){}} };
 
 /* ===================== NHẬT KÝ ===================== */
@@ -1215,6 +1215,10 @@ const giuLai=id=>giuOn(d10()).includes(id);
 const keoQua=id=>{ const k=state.keoQua; return !!(k&&k.d===d10()&&(k.ids||[]).includes(id)); };
 const datKeoQua=(id,on)=>{ const k=(state.keoQua&&state.keoQua.d===d10())?state.keoQua:{d:d10(),ids:[]};
   k.ids=k.ids.filter(x=>x!==id); if(on) k.ids.push(id); state.keoQua=k; };
+/* 24/12 (anh chốt): thẻ đã xong / đã huỷ / đang chạy cũng kéo được. Thẻ đó GIỮ giờ đã làm (nhãn giờ không đổi),
+   chỉ đổi chỗ trong danh sách — nằm đúng chỗ anh thả. Hết ngày thì thôi. */
+const ghimOf=id=>{ const g=state.ghim; return g&&g.d===d10()&&g.ids?g.ids[id]:null; };
+const datGhim=(id,v)=>{ const g=(state.ghim&&state.ghim.d===d10())?state.ghim:{d:d10(),ids:{}}; if(v) g.ids[id]=v; else delete g.ids[id]; state.ghim=g; };
 const datGiu=(id,on)=>{ state.keep=state.keep||{}; const k=d10();
   const l=(state.keep[k]||[]).filter(x=>x!==id); if(on) l.push(id); state.keep[k]=l; };
 function detOf(i,dow){                          /* chi tiết nhiệm vụ của ngày dow */
@@ -1371,6 +1375,10 @@ function schedule(items){
   if(run&&!skip.has(run.id)&&items.some(i=>i.id===run.id))
     used.push({s:Math.round(N),e:Math.round(N)+Math.max(1,Math.round(remainSec()/60)),id:run.id,cd:1});
   if(llDat) for(const id in llDat) if(!skip.has(id)) used.push({s:llDat[id].s,e:llDat[id].e,id,cd:1});
+  /* thẻ đã xong anh kéo tay đi chỗ khác: khoảng giờ ĐÃ QUA của nó vẫn nằm đó (như trước khi kéo),
+     để thẻ ✗ quá giờ quanh nó không bị dời giờ */
+  for(const i of items){ const g=stOf(i.id)?ghimOf(i.id):null;
+    if(g&&g.s!=null&&!skip.has(i.id)&&Math.max(Number(g.e),Number(g.s))<=N) used.push({s:Number(g.s),e:Math.max(Number(g.e),Number(g.s)),id:i.id}); }
   /* ★!: cắt NHIỀU PHẦN quanh các khối đã có (thẻ cố định, phần của thẻ đứng trên), mỗi phần
      ít nhất 5 phút, chừa 5 phút nghỉ hai bên. Thẻ không cố định xếp sau thì bị đẩy ra sau. */
   const datNhieuPhan=(i,st,m,dangChay)=>{
@@ -1437,6 +1445,11 @@ function schedule(items){
     else if(i.fx&&(!q1CoDinhQua(i)||doi[i.id])){ st=doi[i.id]?doi[i.id].s:offOf(i.fx); if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER)); en=st+m; laKhoa=true;
     }
     else {
+      /* thẻ đã xong / đã huỷ mà anh kéo tay sang chỗ khác (24/12): giữ giờ đã làm, không chiếm giờ,
+         không đẩy con trỏ -> kéo thẻ đã xong đi đâu cũng không làm đổi giờ các thẻ khác */
+      { const g=stOf(i.id)?ghimOf(i.id):null; if(g&&g.s!=null){ const a=Number(g.s), b=Math.max(Number(g.e),a);
+          plan[i.id]={st:a,en:b};
+          continue; } }
       st=t; if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER));
       /* thẻ anh bấm "làm lại" mà đã trôi qua -> kéo tới bây giờ */
       if(giuLai(i.id)&&!stOf(i.id)&&st+m<=N) st=Math.max(st,Math.round(N));
@@ -1782,6 +1795,32 @@ function schedule(items){
   /* luôn hiện theo trục thời gian; thẻ không mốc giờ đã lấy giờ nối tiếp thẻ anh kéo nó xuống dưới,
      nên xếp theo giờ cũng chính là giữ đúng thứ tự anh kéo */
   rows.sort((a,b)=>a.st-b.st || (pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
+  /* thẻ đã xong / đang chạy mà anh kéo tay: giữ nhãn giờ, đặt đúng chỗ anh thả (ngay dưới thẻ đứng trước nó) */
+  {
+    const laGhim=r=>{ const g=ghimOf(r.i.id); return g&&(r.status||(run&&run.id===r.i.id))?g:null; };
+    const gh=rows.filter(r=>laGhim(r));
+    if(gh.length){
+      for(const r of gh){ const g=laGhim(r), rc=state.rec&&state.rec.d===d10()&&state.rec.map?state.rec.map[r.i.id]:null;
+        if(r.status&&!(rc&&rc.t)&&g.s!=null){ r.st=Number(g.s); r.en=Math.max(Number(g.e),r.st); }
+        r.ghim=1; }
+      const conLai=rows.filter(r=>!r.ghim), thuTu=visible().map(x=>x.id);
+      for(const id of thuTu){
+        const r=gh.find(x=>x.i.id===id); if(!r) continue;
+        const g=laGhim(r); let at=-1;
+        if(g.truoc){ at=conLai.findIndex(x=>x.i.id===g.truoc); }                 /* thả ngay trên thẻ này */
+        else if(g.sau){ let last=-1; conLai.forEach((x,ix)=>{ if(x.i.id===g.sau) last=ix; }); if(last>=0) at=last+1; }
+        if(at<0){
+          const k=thuTu.indexOf(id); at=0;
+          for(let j=k-1;j>=0;j--){          /* thẻ đứng ngay trước nó trong thứ tự anh kéo */
+            let last=-1; conLai.forEach((x,ix)=>{ if(x.i.id===thuTu[j]) last=ix; });
+            if(last>=0){ at=last+1; break; }
+          }
+        }
+        conLai.splice(at,0,r);
+      }
+      rows.length=0; rows.push(...conLai);
+    }
+  }
   for(const r of rows){                 /* đã qua giờ thực tế mà chưa làm -> ✗ và làm mờ */
     if(r.status) continue;              /* hàng phần 2 cũng phải bị đánh ✗ khi đã qua giờ */
     if(run&&run.id===r.i.id) continue;
@@ -1807,6 +1846,7 @@ function schedule(items){
   /* khoảng cách THẬT tới mốc kết thúc xa nhất phía trên — không cộng sẵn giờ nghỉ */
   let far=null;
   for(const r of rows){
+    if(r.ghim){ r.gap=0; continue; }    /* thẻ kéo tay giữ giờ cũ: không tính khoảng trống quanh nó */
     r.gap=far==null?0:Math.max(0,Math.round(r.st-far));
     if(far==null||r.en>far) far=r.en;
   }
@@ -1818,7 +1858,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='19.9';
+const APPVER='20.0';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -3671,7 +3711,39 @@ function endDrag(){
     LOG('WARN','Bỏ qua lần đổi thứ tự này (danh sách đang vẽ lại) — dữ liệu giữ nguyên');
     vuaKeo=Date.now(); dragging=false; render(); return;
   }
-  let k=0;state.items=state.items.map(i=>vis.includes(i.id)?q[k++]:i);
+  /* thẻ đã xong / đã huỷ / đang chạy: nhớ nhãn giờ hiện tại để kéo đi đâu cũng giữ nguyên giờ đã làm */
+  try{
+    const kid=el.dataset.id, ki=state.items.find(x=>x.id===kid);
+    if(ki&&!ki.fx&&(stOf(kid)||(run&&run.id===kid))){
+      const r0=schedule(visible()).find(x=>x.i.id===kid&&!(x.part>1));
+      const cu=ghimOf(kid);
+      datGhim(kid,cu&&cu.s!=null?cu:{s:r0?r0.st:nowMin(),e:r0?r0.en:nowMin()});
+      LOG('INFO','Kéo "'+ki.t+'" ('+(run&&run.id===kid?'đang chạy':stOf(kid)==='done'?'đã xong':'đã huỷ')+') sang chỗ mới — giữ giờ '+(r0?HM(r0.st)+'–'+HM(r0.en):''));
+    }
+  }catch(e){ LOG('ERROR','Kéo thẻ đã xong: '+(e.message||e)); }
+  /* Thẻ CHƯA làm: như trước, thứ tự danh sách lấy theo thứ tự đang hiện (để thả giữa 2 thẻ là nằm giữa 2 thẻ đó về giờ).
+     Thẻ đã xong / đã huỷ / đang chạy (24/12): CHỈ thẻ đó đổi chỗ — nếu ghi lại cả danh sách theo thứ tự đang hiện
+     thì các thẻ khác âm thầm đổi thứ tự và đổi giờ, dù thẻ anh kéo đã làm xong rồi. */
+  const keoXong=(()=>{ const ki=state.items.find(x=>x.id===el.dataset.id); return !!(ki&&!ki.fx&&(stOf(ki.id)||(run&&run.id===ki.id))); })();
+  if(!keoXong){ let k=0; state.items=state.items.map(i=>vis.includes(i.id)?q[k++]:i); }
+  else {
+    const kid=el.dataset.id, the=[...listEl.querySelectorAll('.card')];
+    const ix=the.indexOf(el);
+    let tren=null, duoi=null;
+    for(let j=ix-1;j>=0;j--){ const id=the[j].dataset.id; if(id&&id!==kid&&vis.includes(id)){ tren=id; break; } }
+    for(let j=ix+1;j<the.length;j++){ const id=the[j].dataset.id; if(id&&id!==kid&&vis.includes(id)){ duoi=id; break; } }
+    const ki=state.items.findIndex(x=>x.id===kid);
+    const iOf=id=>state.items.findIndex(x=>x.id===id);
+    /* kéo LÊN thì đặt ngay TRƯỚC thẻ nằm dưới chỗ thả; kéo XUỐNG thì đặt ngay SAU thẻ nằm trên chỗ thả */
+    const len=duoi&&iOf(duoi)<ki, neo=len?{truoc:duoi}:(tren?{sau:tren}:(duoi?{truoc:duoi}:null));
+    if(ki>=0&&neo){
+      const [mv]=state.items.splice(ki,1);
+      let at=iOf(neo.truoc||neo.sau);
+      if(neo.sau) at+=1;
+      state.items.splice(Math.max(0,at),0,mv);
+      const g=ghimOf(kid); if(g) datGhim(kid,Object.assign({},g,{truoc:neo.truoc||null,sau:neo.sau||null}));
+    }
+  }
   /* thẻ vừa kéo: rơi vào giờ đã qua thì giữ đúng chỗ và ✗; rơi vào giờ chưa tới thì khôi phục */
   try{
     const kid=el.dataset.id, ki=state.items.find(x=>x.id===kid);
