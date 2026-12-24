@@ -385,6 +385,13 @@ public class MainActivity extends AppCompatActivity {
                 try { stopLockTask(); } catch (Throwable t) { writeLog("[unlock] loi: " + t); }
             }});
         }
+        /** KHOÁ THEO THỜI GIAN (24/12): ghim màn hình tới mốc denMs rồi TỰ mở. Hẹn giờ chạy ở phía Android,
+            không phụ thuộc lớp web (lớp web có thể bị máy cho ngủ lúc tắt màn hình). Không có cách mở sớm trong app. */
+        @JavascriptInterface public void lockFor(final double denMs) {
+            runOnUiThread(new Runnable() { @Override public void run() { batKhoaHen((long) denMs, true); }});
+        }
+        /** App có đang bị ghim màn hình không (người dùng có thể tự gỡ bằng thao tác của hệ thống). */
+        @JavascriptInterface public boolean dangGhim() { return dangGhimMan(); }
 
         @JavascriptInterface public void askNotify() {
             runOnUiThread(new Runnable() { @Override public void run() { askNotifyPermission(); }});
@@ -555,7 +562,41 @@ public class MainActivity extends AppCompatActivity {
             startService(it);     /* dịch vụ nền đang chạy (tiền cảnh) nên gọi thẳng được, kể cả lúc app vừa ẩn */
         } catch (Throwable t) { writeLog("[vis] loi: " + t); }
     }
-    @Override protected void onStart() { super.onStart(); baoHienAn(true); }
+    @Override protected void onStart() { super.onStart(); baoHienAn(true); kiemKhoaHen(); }
+
+    private final android.os.Handler hKhoa = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable moKhoaHen = new Runnable() { @Override public void run() { kiemKhoaHen(); } };
+    private boolean dangGhimMan() {
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (Build.VERSION.SDK_INT >= 23) return am.getLockTaskModeState() != android.app.ActivityManager.LOCK_TASK_MODE_NONE;
+            return am.isInLockTaskMode();
+        } catch (Throwable t) { return false; }
+    }
+    private void batKhoaHen(long den, boolean ghim) {
+        getSharedPreferences("nhipngay_voice", MODE_PRIVATE).edit().putLong("khoaDen", den).apply();
+        if (ghim && !dangGhimMan()) { try { startLockTask(); } catch (Throwable t) { writeLog("[lockFor] loi: " + t); } }
+        hKhoa.removeCallbacks(moKhoaHen);
+        long con = den - System.currentTimeMillis();
+        hKhoa.postDelayed(moKhoaHen, Math.max(500L, Math.min(con, 60000L)));   /* kiểm lại tối đa mỗi phút */
+        log(this, "[" + new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + "] INFO   🔒 Khoá theo thời gian tới "
+                + new SimpleDateFormat("HH:mm", Locale.US).format(new Date(den)));
+    }
+    /** Hết giờ thì bỏ ghim, xoá hẹn, báo lớp web; chưa hết thì hẹn kiểm lại. */
+    private void kiemKhoaHen() {
+        long den = getSharedPreferences("nhipngay_voice", MODE_PRIVATE).getLong("khoaDen", 0);
+        if (den <= 0) return;
+        long con = den - System.currentTimeMillis();
+        if (con > 0) {
+            hKhoa.removeCallbacks(moKhoaHen);
+            hKhoa.postDelayed(moKhoaHen, Math.max(500L, Math.min(con, 60000L)));
+            return;
+        }
+        getSharedPreferences("nhipngay_voice", MODE_PRIVATE).edit().remove("khoaDen").apply();
+        try { if (dangGhimMan()) stopLockTask(); } catch (Throwable t) { writeLog("[moKhoaHen] loi: " + t); }
+        log(this, "[" + new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + "] INFO   🔓 Hết giờ khoá — đã tự mở");
+        try { if (web != null) web.evaluateJavascript("window.khoaHetGio&&khoaHetGio()", null); } catch (Throwable ignored) { }
+    }
     @Override protected void onStop() { baoHienAn(false); super.onStop(); }
 
     @Override protected void onDestroy() {

@@ -264,6 +264,17 @@ header .date{font-size:12px;color:var(--mu);margin-top:1px}
 .startbox input{background:none;border:0;font-size:13px;font-weight:600;width:88px;padding:0}
 .lockbtn{background:var(--s1);border:1px solid var(--bd);border-radius:999px;width:38px;height:34px;font-size:15px;line-height:1}
 .lockbtn.on{background:rgba(255,77,79,.16);border-color:#ff4d4f}
+.lockbtn.hen{width:auto;min-width:38px;padding:0 9px;font-size:13px;font-weight:800;color:#ffb3b4;font-variant-numeric:tabular-nums}
+/* chọn kiểu khoá */
+.lkopt{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:var(--s2);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-top:10px;color:var(--tx)}
+.lkopt b{font-size:15px}.lkopt small{display:block;color:var(--mu);font-size:12px;margin-top:3px}.lkopt .ic{font-size:22px}
+.lkgio{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 4px}
+.lkgio input{width:78px;text-align:center;font-size:26px;font-weight:800;padding:10px 6px}
+.lkgio span{font-size:26px;font-weight:800;color:var(--mu)}
+.lkgio label{display:block;text-align:center;font-size:11px;color:var(--mu);margin-top:4px}
+#lkGo{width:100%;background:var(--tx);color:#0d1016;border:0;border-radius:13px;padding:14px;font-size:14.5px;font-weight:700;margin-top:4px}
+#lkGo:disabled{opacity:.35}
+#sheetLk .acts .del{padding:12px 16px;flex:1}
 </style>
 <header>
   <div><h1>Nhịp Ngày</h1><div class="date" id="dateLine">—</div></div>
@@ -888,6 +899,23 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
   <div class="acts"><button class="save" id="detClose" type="button">Đóng</button></div>
 </div>
 
+<div class="scrim lv3" id="scrimLk"></div>
+<div class="sheet lv3" id="sheetLk" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h2>Khoá app</h2>
+  <div class="vstat" style="text-align:left">Khi khoá, điện thoại chỉ dùng được Nhịp Ngày, các app khác không mở được.</div>
+  <button class="lkopt" id="lkPw" type="button"><span class="ic">🔑</span><span><b>Khoá bằng mật khẩu</b><small>Mở lại khi nhập đúng mật khẩu</small></span></button>
+  <div class="lkopt" style="display:block">
+    <div style="display:flex;align-items:center;gap:12px"><span class="ic">⏳</span><span><b>Khoá theo thời gian</b><small>Hết giờ tự mở. Không mở sớm được.</small></span></div>
+    <div class="lkgio">
+      <div><input class="inp" id="lkH" type="number" inputmode="numeric" min="0" max="23" value="1"><label>giờ</label></div><span>:</span>
+      <div><input class="inp" id="lkM" type="number" inputmode="numeric" min="0" max="59" value="00"><label>phút</label></div>
+    </div>
+    <div class="vstat" id="lkStat">&nbsp;</div>
+    <button id="lkGo" type="button">Khoá 1:00</button>
+  </div>
+  <div class="acts"><button class="del" id="lkClose" type="button">Đóng</button></div>
+</div>
 <div class="scrim lv3" id="scrim3"></div>
 <div class="sheet lv3" id="sheet3" role="dialog" aria-modal="true">
   <div class="grab"></div>
@@ -1099,7 +1127,7 @@ const runSnap=()=>{ try{ return run?{d:d10(),id:run.id,segs:run.segs,idx:run.idx
   catch(_){ return state.runNow||null; } };
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({items:state.items,cats:state.cats,start:state.start,
   voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded,arch:state.arch,goals:state.goals,prog:state.prog,dharma:state.dharma,pend:state.pend,autoP:state.autoP,chk:state.chk,
-  gh:state.gh,ghHoi:state.ghHoi,keoQua:state.keoQua,ghim:state.ghim||null,keep:state.keep,resume:state.resume,dungHet:state.dungHet||null,runNow:runSnap()}));}
+  gh:state.gh,ghHoi:state.ghHoi,keoQua:state.keoQua,ghim:state.ghim||null,khoaHen:state.khoaHen||null,keep:state.keep,resume:state.resume,dungHet:state.dungHet||null,runNow:runSnap()}));}
   catch(e){try{LOG('ERROR','Không lưu được dữ liệu: '+(e.message||e));}catch(_){}} };
 
 /* ===================== NHẬT KÝ ===================== */
@@ -1303,7 +1331,14 @@ function schedule(items){
      thì 176 phút vào khe, 4 phút làm bù sau, chứ không dời cả thẻ ra sau thẻ cố định */
   const MINTAIL_Q1=1;
   const trim={};
-  const mOf=i=>Math.max(1,(Number(i.m)||0)-(trim[i.id]||0)+(i.fx&&!isPlanCard(i)?ghOf(i.id):0));
+  /* 24/12: thẻ ĐANG DỞ hôm nay (bị thẻ cố định cắt ngang, hoặc anh bấm "Để làm sau" giữa chừng) — vd đang làm
+     Quán Âm 1 giờ lần 1 thì tới 15:20 SMTV cắt ngang: phải dừng ở đó, làm xong thẻ cố định rồi QUAY LẠI làm tiếp
+     phần còn lại. Trước đây thẻ này bị tạm gác (gạch ngang) / gạch ✗. Nay: không gác, không rút, không gạch,
+     xếp từ bây giờ với đúng số phút CÒN LẠI. */
+  const dangDo=i=>!i.fx&&!isPlanCard(i)&&!!progOf(i.id)&&!stOf(i.id)&&!(run&&run.id===i.id);
+  const conLaiPhut=i=>{ const p=progOf(i.id), sg=segsOf(i); let x=(Number(p.left)||0)/60;
+    for(let k=(Number(p.idx)||0)+1;k<sg.length;k++) x+=Number(sg[k][1])||0; return Math.max(1,Math.round(x)); };
+  const mOf=i=>dangDo(i)?conLaiPhut(i):Math.max(1,(Number(i.m)||0)-(trim[i.id]||0)+(i.fx&&!isPlanCard(i)?ghOf(i.id):0));
   /* ★! CÓ giờ cố định mà cả khe đã qua, chưa làm, không đang chạy -> hôm nay bỏ giờ cố định,
      đẩy lên từ bây giờ như thẻ ★! thường (anh chốt 21/12). */
   /* luật cũ "★! cố định trễ thì đẩy lên từ bây giờ, đẩy lùi thẻ cố định khác" ĐÃ BỎ (anh chốt 21/12):
@@ -1404,7 +1439,8 @@ function schedule(items){
      rồi mới tới ★! không cố định, theo thứ tự danh sách */
   const vt=new Map(items.map((x,k)=>[x.id,k]));
   const uuDS=items.filter(i=>uuTien.has(i.id)&&!skip.has(i.id)&&!chen.has(i.id))
-    .sort((a,b)=>((a.fx?0:1)-(b.fx?0:1))
+    .sort((a,b)=>((dangDo(a)?0:1)-(dangDo(b)?0:1))      /* thẻ đang dở bị cắt ngang: quay lại làm tiếp TRƯỚC */
+      ||((a.fx?0:1)-(b.fx?0:1))
       ||((a.fx&&b.fx)?(offOf(b.fx)-offOf(a.fx)):0)
       ||(vt.get(a.id)-vt.get(b.id)));
   for(const i of uuDS) ghi(i,datNhieuPhan(i,Math.round(N),mOf(i)));
@@ -1452,7 +1488,7 @@ function schedule(items){
           continue; } }
       st=t; if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER));
       /* thẻ anh bấm "làm lại" mà đã trôi qua -> kéo tới bây giờ */
-      if(giuLai(i.id)&&!stOf(i.id)&&st+m<=N) st=Math.max(st,Math.round(N));
+      if((giuLai(i.id)||dangDo(i))&&!stOf(i.id)&&st+m<=N) st=Math.max(st,Math.round(N));
       /* anh tự kéo vào giờ đã qua: nằm nguyên khối đúng chỗ thả (không cắt phần sang giờ chưa tới) -> ✗ */
       if(keoQua(i.id)&&!stOf(i.id)&&st+m<=N){
         plan[i.id]={st,en:st+m}; used.push({s:st,e:st+m,id:i.id}); t=Math.max(t,st+m+GAP); continue;
@@ -1524,6 +1560,7 @@ function schedule(items){
     const tho=xep(skip,new Set()), U=new Set();
     for(const i of items){
       if(skip.has(i.id)||chen.has(i.id)) continue;
+      if(dangDo(i)&&!keoQua(i.id)){ U.add(i.id); continue; }      /* đang dở: làm tiếp ngay khi có giờ trống từ bây giờ */
       if((i.q||4)!==1||isPlanCard(i)||stOf(i.id)||(run&&run.id===i.id)) continue;
       if(i.fx) continue;                                         /* ★! cố định trễ: chuỗi đẩy lùi lo */
       if(keoQua(i.id)) continue;                                  /* anh tự kéo vào giờ đã qua: để nguyên, ✗ */
@@ -1579,7 +1616,7 @@ function schedule(items){
   /* ★! cũng rút/gác được, nhưng thứ tự gác (thuTuGac) luôn để ★! sau mọi hạng thấp hơn */
   /* THẺ CỐ ĐỊNH (🔒) KHÔNG BAO GIỜ bị gác hay rút phút, mọi hạng (anh chốt 21/12 11:35,
      thay luật cũ "cố định hạng thấp cũng rút/gác theo hạng") */
-  const canDrop=i=>!i.fx&&!isPlanCard(i)&&!stOf(i.id)&&!giuLai(i.id)&&!(run&&run.id===i.id);
+  const canDrop=i=>!i.fx&&!isPlanCard(i)&&!stOf(i.id)&&!giuLai(i.id)&&!(run&&run.id===i.id)&&!dangDo(i);
   let PL=buildPlan(drop);
   const posMin=()=>{let mx=0;
     /* thẻ Lên Lịch cũng tính: nó phải nằm trong ngày (anh chốt 21/12) */
@@ -1825,6 +1862,7 @@ function schedule(items){
     if(r.status) continue;              /* hàng phần 2 cũng phải bị đánh ✗ khi đã qua giờ */
     if(run&&run.id===r.i.id) continue;
     if(giuLai(r.i.id)) continue;        /* anh đã bấm "làm lại" -> không gạch nữa, để còn bấm ▶ */
+    if(!r.i.fx&&progOf(r.i.id)) continue;   /* thẻ đang dở (bị cắt ngang) -> không gạch, còn quay lại làm tiếp */
     if((r.i.q||4)===1&&!r.i.fx&&!keoQua(r.i.id)) continue;   /* ★! không cố định được đẩy lên, không gạch — trừ khi anh tự kéo vào giờ đã qua */
     if(r.en<=N) r.miss=r.miss||1;
   }
@@ -1858,7 +1896,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='20.0';
+const APPVER='20.1';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -3825,11 +3863,54 @@ function doUnlock(){
   document.getElementById('lockBtn').classList.remove('on');
   document.getElementById('lockBtn').textContent='🔒';
 }
+/* ===== KHOÁ THEO THỜI GIAN (24/12): ghim màn hình trong giờ:phút anh chọn, hết giờ tự mở, KHÔNG mở sớm được ===== */
+const khoaHen=()=>!!(state.khoaHen&&state.khoaHen.den>Date.now());
+function lkNhap(){
+  const h=Math.floor(Number(document.getElementById('lkH').value)||0), m=Math.floor(Number(document.getElementById('lkM').value)||0);
+  return {h,m,phut:h*60+m,hop:h>=0&&h<=23&&m>=0&&m<=59&&h*60+m>0};
+}
+function lkVe(){ const x=lkNhap(); const b=document.getElementById('lkGo');
+  b.textContent=x.hop?'Khoá '+x.h+':'+pad(x.m)+' (tới '+new Date(Date.now()+x.phut*60000).toTimeString().slice(0,5)+')':'Khoá';
+  b.disabled=!x.hop; document.getElementById('lkStat').textContent=x.hop?' ':'Nhập từ 0:01 tới 23:59.'; }
+function openLk(){ lkVe(); document.getElementById('scrimLk').classList.add('on'); document.getElementById('sheetLk').classList.add('on'); }
+function closeLk(){ document.getElementById('scrimLk').classList.remove('on'); document.getElementById('sheetLk').classList.remove('on'); if(document.activeElement)document.activeElement.blur(); }
+function khoaTheoGio(phut){
+  const den=Date.now()+phut*60000;
+  state.khoaHen={den,tu:Date.now()}; save();
+  if(BR&&BR.lockFor){ try{ BR.lockFor(den); }catch(e){ LOG('ERROR','Khoá theo thời gian lỗi: '+(e.message||e)); } }
+  else if(BR&&BR.lock){ try{ BR.lock(); }catch(_){} }
+  LOG('INFO','🔒 Khoá theo thời gian '+Math.floor(phut/60)+':'+pad(phut%60)+' — tự mở lúc '+new Date(den).toTimeString().slice(0,5));
+  veNutKhoa();
+}
+window.khoaHetGio=function(){
+  if(!state.khoaHen) return;
+  state.khoaHen=null; save();
+  if(BR&&BR.unlock){ try{ BR.unlock(); }catch(_){} }
+  LOG('INFO','🔓 Hết giờ khoá — đã tự mở'); toast('🔓 Hết giờ khoá — điện thoại dùng bình thường lại.');
+  veNutKhoa();
+};
+function veNutKhoa(){
+  const b=document.getElementById('lockBtn'); if(!b) return;
+  if(state.khoaHen&&state.khoaHen.den<=Date.now()){ window.khoaHetGio(); return; }
+  if(khoaHen()){
+    const con=Math.ceil((state.khoaHen.den-Date.now())/60000);
+    b.classList.add('on','hen'); b.textContent='🔒 '+Math.floor(con/60)+':'+pad(con%60);
+  } else {
+    b.classList.remove('hen'); b.classList.toggle('on',locked); b.textContent=locked?'🔓':'🔒';
+  }
+}
+setInterval(()=>{ try{ if(state.khoaHen) veNutKhoa(); }catch(_){} },1000);
 document.getElementById('lockBtn').addEventListener('click',()=>{
+  if(khoaHen()){ const d=new Date(state.khoaHen.den); const con=Math.ceil((state.khoaHen.den-Date.now())/60000);
+    toast('⏳ Đang khoá theo thời gian — còn '+dur(con)+', tự mở lúc '+pad(d.getHours())+':'+pad(d.getMinutes())+'. Không mở sớm được.'); return; }
   if(locked) openPw('unlock');
-  else if(!state.lockPwd) openPw('set');
-  else doLock();
+  else openLk();
 });
+document.getElementById('lkPw').addEventListener('click',()=>{ closeLk(); if(!state.lockPwd) openPw('set'); else doLock(); });
+for(const id of ['lkH','lkM']) document.getElementById(id).addEventListener('input',lkVe);
+document.getElementById('lkGo').addEventListener('click',()=>{ const x=lkNhap(); if(!x.hop){ lkVe(); return; } closeLk(); khoaTheoGio(x.phut); });
+document.getElementById('lkClose').addEventListener('click',closeLk);
+document.getElementById('scrimLk').addEventListener('click',closeLk);
 
 /* ===================== CÀI ĐẶT ===================== */
 function paintAlarmVol(){
@@ -4279,6 +4360,13 @@ function start(d){
     } else if(R) { state.runNow=null; }
   }catch(e){ LOG('ERROR','Khôi phục thẻ đang chạy lỗi: '+(e.message||e)); }
   try{ if(state.rec&&state.rec.d===d10()) donProg(); }catch(e){ LOG('ERROR','Dọn phần đang dở lỗi: '+(e.message||e)); }
+  try{
+    if(state.khoaHen){
+      if(state.khoaHen.den<=Date.now()) window.khoaHetGio();
+      else { if(BR&&BR.lockFor) BR.lockFor(state.khoaHen.den);
+             LOG('INFO','🔒 Vẫn đang khoá theo thời gian tới '+new Date(state.khoaHen.den).toTimeString().slice(0,5)); veNutKhoa(); }
+    }
+  }catch(e){ LOG('ERROR','Khôi phục khoá theo thời gian lỗi: '+(e.message||e)); }
   if(dungHet()){ dungHetNen(true); LOG('INFO','⏸ Vẫn đang tạm dừng toàn bộ (từ '+new Date(state.dungHet.tu).toTimeString().slice(0,5)+') — bấm Tiếp tục tất cả để chạy lại'); pushPlan(); }
   try{ paintDung(); }catch(_){}
   clockWatch(); autoArchive();
