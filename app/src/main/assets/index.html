@@ -1141,7 +1141,7 @@ const runSnap=()=>{ try{ return run?{d:d10(),id:run.id,segs:run.segs,idx:run.idx
   catch(_){ return state.runNow||null; } };
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({items:state.items,cats:state.cats,start:state.start,
   voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded,arch:state.arch,goals:state.goals,prog:state.prog,dharma:state.dharma,pend:state.pend,autoP:state.autoP,chk:state.chk,
-  gh:state.gh,ghHoi:state.ghHoi,keoQua:state.keoQua,ghim:state.ghim||null,khoaHen:state.khoaHen||null,boNgay:state.boNgay||null,keep:state.keep,resume:state.resume,dungHet:state.dungHet||null,runNow:runSnap()}));}
+  gh:state.gh,ghHoi:state.ghHoi,keoQua:state.keoQua,ghim:state.ghim||null,khoaHen:state.khoaHen||null,boNgay:state.boNgay||null,fxHet:state.fxHet||null,sua2512:state.sua2512||0,keep:state.keep,resume:state.resume,dungHet:state.dungHet||null,runNow:runSnap()}));}
   catch(e){try{LOG('ERROR','Không lưu được dữ liệu: '+(e.message||e));}catch(_){}} };
 
 /* ===================== NHẬT KÝ ===================== */
@@ -1324,7 +1324,30 @@ function datBo(key,id,on){ state.boNgay=state.boNgay||{}; const m=state.boNgay[k
   if(on) m[id]=1; else delete m[id]; if(!Object.keys(m).length) delete state.boNgay[key]; }
 const isPlanCard=i=>!!(i&&i.plan);
 const onDay=d=>state.items.filter(i=>showsOn(i,d));
-const visible=()=>onDay(todayDow).filter(i=>!boCo(d10(),i.id));
+/* 25/12 — LUẬT THẺ CỐ ĐỊNH CHƯA TỪNG BẤM CHẠY mà hết khung giờ 🔒:
+   · thẻ ★! (Quan trọng – Khẩn cấp): ĐẨY — từ lúc hết khung, hôm nay thẻ thôi là thẻ cố định, được xếp như thẻ ★! quá giờ (từ bây giờ);
+   · thẻ khác: TỰ ✗, KHÔNG hỏi gia hạn / hoàn thành.
+   Thẻ đã bấm chạy (đang chạy / đang dở) thì vẫn hỏi gia hạn như cũ. Đánh dấu giữ nguyên cả ngày (bấm chạy sau đó vẫn không hỏi lại). */
+function daChay(id){ let r=null; try{ r=run; }catch(_){}
+  return !!((r&&r.id===id)||progOf(id)||(state.rec&&state.rec.d===d10()&&state.rec.bd&&state.rec.bd[id])); }
+function fxHetOn(){ if(!state.fxHet||state.fxHet.d!==d10()) state.fxHet={d:d10(),day:{},x:{}}; return state.fxHet; }
+function fxHetLa(id){ const f=state.fxHet; return !!(f&&f.d===d10()&&((f.day&&f.day[id])||(f.x&&f.x[id]))); }
+let fxHetGhi=false;
+function visible(){
+  const L=onDay(todayDow).filter(i=>!boCo(d10(),i.id));
+  let N=null, V=null;
+  for(const i of L){
+    if(!i.fx||isPlanCard(i)||stOf(i.id)||fxHetLa(i.id)) continue;
+    if(N===null){ N=nowMin(); V=fxViTri(L,x=>Math.max(1,Number(x.m)||0)+ghOf(x.id)); }
+    const v=V[i.id]; if(!v||N<v.e||daChay(i.id)) continue;
+    const F=fxHetOn();
+    if((i.q||4)===1){ F.day[i.id]=1; LOG('INFO','🔒 "'+i.t+'" hết khung '+i.fx+'–'+HM(v.e)+' mà chưa bấm chạy → ★! nên ĐẨY, hôm nay xếp như thẻ ★! quá giờ (không hỏi gia hạn)'); }
+    else { F.x[i.id]=1; LOG('INFO','🔒 "'+i.t+'" hết khung '+i.fx+'–'+HM(v.e)+' mà chưa bấm chạy → tự ✗ (không hỏi gia hạn / hoàn thành)'); }
+    if(!fxHetGhi){ fxHetGhi=true; setTimeout(()=>{ fxHetGhi=false; try{ save(); }catch(_){} },0); }
+  }
+  const f=state.fxHet; if(!f||f.d!==d10()||!f.day) return L;
+  return L.map(i=>(i.fx&&f.day[i.id])?Object.assign({},i,{fx:'',fxDay:i.fx}):i);
+}
 
 /* số pomodoro -> tổng phút, và ngược lại */
 function segsFromN(n){const s=[];for(let k=1;k<=n;k++){s.push(['w',POM.w]);if(k<n)s.push(['b',k%POM.every===0?POM.lb:POM.b]);}return s;}
@@ -1938,7 +1961,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='20.6';
+const APPVER='20.7';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -2541,6 +2564,7 @@ function ghCanHoi(){
   const out=[];
   for(const i of visible()){
     if(!i.fx||isPlanCard(i)||stOf(i.id)||!V[i.id]) continue;
+    if(fxHetLa(i.id)||!daChay(i.id)) continue;       /* chưa từng bấm chạy: không hỏi (★! thì đẩy, thẻ khác tự ✗) */
     const E=Math.round(V[i.id].e);
     if(N<E||N-E>GH_HOI_TOI_DA) continue;
     if(da[i.id]===E) continue;
@@ -2766,6 +2790,7 @@ function pushPlan(){
       const base=dayStartMs(), V=fxViTri(visible(),i=>Math.max(1,Number(i.m)||0)+ghOf(i.id));
       for(const i of visible()){
         if(!i.fx||isPlanCard(i)||stOf(i.id)||!V[i.id]) continue;
+        if(fxHetLa(i.id)||!daChay(i.id)) continue;     /* chưa bấm chạy thì hết khung không hỏi — bấm chạy là gửi lại lịch nền */
         const at=base+Math.round(V[i.id].e)*60000;
         if(at>Date.now()) ev.push({at,w:1,hoi:i.id,title:'Hết giờ: '+i.t,text:fill(M('hoiGH'),{ten:i.t})});
       }
@@ -3175,6 +3200,7 @@ function renderList(){
     }
     const fxTag=isPlanCard(i)?(i.fx?`<div class="fx pfx">⏳ từ ${esc(i.fx)}</div>`:'')
       :i.fx?`<div class="${(late||miss===1)?'late':'fx'}">🔒 ${esc(i.fx)}${late?' · trễ':''}</div>`
+      :i.fxDay?`<div class="late">🔒 ${esc(i.fxDay)} đã qua · đẩy</div>`
       :((r.pushed&&state.autoP!==false)?`<div class="late">ưu tiên ${r.rank}</div>`:'');
     const repCls=i.rep==='week'?'rep on':(i.rep==='except'?'rep ex':'rep');
     const tick=status==='done'?'<span class="tick v">✓</span>':status==='cancel'?'<span class="tick x">✗</span>'
@@ -4418,6 +4444,16 @@ addEventListener('pagehide',()=>{ try{ save(); }catch(_){} });
 function start(d){
   if(d&&Array.isArray(d.items)) state={...state,...d,voice:{...state.voice,...(d.voice||{})}};
   seedHistory(); applyPending(); dropDupes(); stampCreated();
+  /* 25/12 (chạy 1 lần): thẻ cố định ★! hôm nay bị ghi ✓ qua hộp "Hết giờ" mà CHƯA TỪNG bấm chạy
+     (vd Quán Sáng 1,5 giờ lần 1 — anh chọn "Đã hoàn thành" lúc 23:44) → bỏ ✓, theo luật mới thẻ được ĐẨY */
+  try{ if(!state.sua2512){ state.sua2512=1; const d=d10(), H=state.hist&&state.hist[d];
+    if(d==='2026-12-24'&&H) for(const i of state.items){
+      if(!i.fx||isPlanCard(i)||(i.q||4)!==1||H[i.id]!=='done') continue;
+      if(state.rec&&state.rec.d===d&&state.rec.bd&&state.rec.bd[i.id]) continue;      /* đã từng bấm chạy → giữ ✓ */
+      delete H[i.id]; if(state.rec&&state.rec.map) delete state.rec.map[i.id];
+      LOG('INFO','Sửa 1 lần: "'+i.t+'" bị ghi ✓ mà chưa từng bấm chạy → bỏ ✓, thẻ ★! nên được đẩy');
+    }
+    save(); } }catch(e){}
   render();paintVoice();paintGoals();paintMsgs();paintLog();makeAccordions();
   LOG('INFO','Mở app bản '+APPVER+' · '+visible().length+' thẻ hôm nay · giọng '+(state.voice.on?state.voice.engine:'tắt')
     +' · native '+(BR?'CÓ':'KHÔNG')+' · TTS native '+(BR&&BR.speak?'CÓ':'KHÔNG')
