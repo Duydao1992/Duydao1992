@@ -676,7 +676,7 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
     <button class="perm" id="pNoti" type="button">Cấp quyền thông báo</button>
     <button class="perm" id="pBat" type="button">Tắt tối ưu pin cho app</button>
     <button class="perm" id="pAlarm" type="button">Cho phép báo thức chính xác</button>
-    <button class="perm" id="pOverlay" type="button">Cho phép hiện đè lên app khác (để hỏi gia hạn)</button>
+    <button class="perm" id="pOverlay" type="button">Cho phép hiện đè lên app khác (để hỏi khi thẻ cố định hết giờ)</button>
     <button class="perm" id="pFsi" type="button">Cho phép thông báo toàn màn hình (bật sáng màn hình khi tới giờ)</button>
     <div class="vstat" id="permStat">—</div>
   </div>
@@ -1077,7 +1077,7 @@ const MSGDEF=[
   ['pause',     'Tạm dừng ({ten})',                              'Em tạm dừng {ten} nha anh. Anh bấm nút chạy tiếp thì em tính giờ lại.'],
   ['resume',    'Chạy tiếp ({ten}, {con})',                      'Mình làm tiếp {ten} nha anh, còn {con} phút nữa.'],
   ['stop',      'Để làm sau ({ten})',                            'Em để {ten} lại làm sau nha anh. Nhiệm vụ này chưa được đánh dấu gì cả.'],
-  ['hoiGH',     'Thẻ cố định hết giờ, hỏi gia hạn ({ten})',    'Thẻ {ten} đã hết giờ rồi anh ơi. Anh muốn gia hạn thêm, hay hủy thẻ này?'],
+  ['hoiGH',     'Thẻ cố định hết giờ, hỏi ({ten}, {chon} = các lựa chọn đang có)', 'Thẻ {ten} đã hết giờ rồi anh ơi. {chon}'],
   ['cancel',    'Huỷ hôm nay ({ten})',                           'Em đã ghi {ten} là chưa hoàn thành trong hôm nay nha anh.'],
   ['urgentFirst','Việc {hang} chưa xong ({ten})', '{ten} là việc {hang} mà hôm nay chưa xong. Mình làm việc này trước nha anh.'],
   ['waiting',   'Chưa bấm Bắt đầu ({ten})',                      'Anh ơi, {ten} vẫn đang chờ anh bấm Bắt đầu đó nha.'],
@@ -1961,7 +1961,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='20.7';
+const APPVER='20.8';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -2572,6 +2572,11 @@ function ghCanHoi(){
   }
   return out.sort((a,b)=>a.E-b.E);
 }
+/* 25/12: câu hỏi phải nói ĐÚNG các nút đang có trên hộp — còn gia hạn được thì 3 lựa chọn, gia hạn đủ 15 phút thì chỉ 2 */
+function ghConGH(id){ return Math.max(0,GH_MAX-ghOf(id)); }
+function ghCauHoi(id,doc){ const con=ghConGH(id);
+  if(con>0) return 'Anh muốn gia hạn thêm, chọn đã hoàn thành, hay hủy thẻ này?';
+  return (doc?'Đã gia hạn đủ '+GH_MAX+' phút rồi. ':'')+'Anh đã hoàn thành, hay hủy thẻ này?'; }
 function ghVe(){
   let box=document.getElementById('ghBox');
   if(!ghDang){ if(box) box.remove(); return; }
@@ -2579,7 +2584,7 @@ function ghVe(){
   if(!box){ box=document.createElement('div'); box.id='ghBox'; document.body.appendChild(box); }
   const nut=[5,10,15].filter(x=>x<=con).map(x=>`<button class="ok" data-gh="${x}" type="button">+${x} phút</button>`).join('');
   box.innerHTML=`<div class="ghIn"><div class="ghT">⏰ Hết giờ: ${esc(i.t)}</div>
-    <div class="ghS">Khung giờ cố định đã hết lúc ${HM(ghDang.E)}.${ghOf(i.id)?' Đã gia hạn '+ghOf(i.id)+' phút.':''}<br>Anh muốn gia hạn thêm hay hủy thẻ này?</div>
+    <div class="ghS">Khung giờ cố định đã hết lúc ${HM(ghDang.E)}.${ghOf(i.id)?' Đã gia hạn '+ghOf(i.id)+' phút.':''}<br>${ghCauHoi(i.id,false)}</div>
     ${con>0?`<div class="ghR">${nut}</div>`:'<div class="ghS">Đã gia hạn đủ 15 phút — không gia hạn thêm được.</div>'}
     <div class="ghR"><button class="ok" data-gh="xong" type="button">✓ Đã hoàn thành</button>
     <button class="no" data-gh="huy" type="button">✗ Hủy thẻ này</button></div></div>`;
@@ -2612,14 +2617,14 @@ function ghChon(v){
 }
 function ghWatch(){
   if(!ghDang){ const c=ghCanHoi(); if(c.length){ ghDang=c[0]; ghDocLuc=0;
-    LOG('INFO','⏰ Thẻ cố định "'+ghDang.i.t+'" hết giờ lúc '+HM(ghDang.E)+' mà chưa xong → hỏi gia hạn / hủy'); ghVe(); } }
+    LOG('INFO','⏰ Thẻ cố định "'+ghDang.i.t+'" hết giờ lúc '+HM(ghDang.E)+' mà chưa xong → hỏi '+(ghConGH(ghDang.i.id)>0?'gia hạn / hoàn thành / hủy':'hoàn thành / hủy (đã gia hạn đủ '+GH_MAX+' phút)')); ghVe(); } }
   else if(stOf(ghDang.i.id)){ const id=ghDang.i.id; ghDang=null; ghVe();
     if(BR&&BR.daTraLoi){ try{ BR.daTraLoi(id); }catch(_){} } return; }
   if(!ghDang) return;
   if(!document.getElementById('ghBox')) ghVe();
   /* hỏi tới khi anh chọn: app đang mở thì lớp web đọc mỗi phút; app ẩn thì dịch vụ nền lo */
   if(document.visibilityState==='visible'&&Date.now()-ghDocLuc>=60000){
-    ghDocLuc=Date.now(); speak('hoiGH',{ten:ghDang.i.t});
+    ghDocLuc=Date.now(); speak('hoiGH',{ten:ghDang.i.t,chon:ghCauHoi(ghDang.i.id,true)});
   }
 }
 function clockWatch(){
@@ -2792,7 +2797,7 @@ function pushPlan(){
         if(!i.fx||isPlanCard(i)||stOf(i.id)||!V[i.id]) continue;
         if(fxHetLa(i.id)||!daChay(i.id)) continue;     /* chưa bấm chạy thì hết khung không hỏi — bấm chạy là gửi lại lịch nền */
         const at=base+Math.round(V[i.id].e)*60000;
-        if(at>Date.now()) ev.push({at,w:1,hoi:i.id,title:'Hết giờ: '+i.t,text:fill(M('hoiGH'),{ten:i.t})});
+        if(at>Date.now()) ev.push({at,w:1,hoi:i.id,title:'Hết giờ: '+i.t,text:fill(M('hoiGH'),{ten:i.t,chon:ghCauHoi(i.id,true)})});
       }
     }
     const D=state.dharma;                       /* lời pháp cũng chạy nền */
@@ -4444,6 +4449,8 @@ addEventListener('pagehide',()=>{ try{ save(); }catch(_){} });
 function start(d){
   if(d&&Array.isArray(d.items)) state={...state,...d,voice:{...state.voice,...(d.voice||{})}};
   seedHistory(); applyPending(); dropDupes(); stampCreated();
+  /* 25/12: câu hỏi hết giờ cũ (luôn nói 'gia hạn thêm hay hủy') mà anh chưa tự sửa → dùng câu mới nói đúng các nút */
+  try{ if(state.msg&&state.msg.hoiGH==='Thẻ {ten} đã hết giờ rồi anh ơi. Anh muốn gia hạn thêm, hay hủy thẻ này?'){ delete state.msg.hoiGH; save(); } }catch(_){}
   /* 25/12 (chạy 1 lần): thẻ cố định ★! hôm nay bị ghi ✓ qua hộp "Hết giờ" mà CHƯA TỪNG bấm chạy
      (vd Quán Sáng 1,5 giờ lần 1 — anh chọn "Đã hoàn thành" lúc 23:44) → bỏ ✓, theo luật mới thẻ được ĐẨY */
   try{ if(!state.sua2512){ state.sua2512=1; const d=d10(), H=state.hist&&state.hist[d];

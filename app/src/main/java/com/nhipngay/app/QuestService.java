@@ -126,7 +126,7 @@ public class QuestService extends Service {
             if (hoiCho != null && (id == null || id.equals(hoiCho))) {
                 hoiCho = null;
                 if (hoiLap != null && h != null) h.removeCallbacks(hoiLap);
-                MainActivity.log(this, "[" + gio() + "] NỀN   Anh đã trả lời câu hỏi gia hạn — thôi nhắc");
+                MainActivity.log(this, "[" + gio() + "] NỀN   Anh đã trả lời câu hỏi hết giờ — thôi nhắc");
             }
             return START_STICKY;
         }
@@ -266,7 +266,7 @@ public class QuestService extends Service {
         if (e.xong != null && e.xong.equals(hoiCho)) {
             hoiCho = null;
             if (hoiLap != null && h != null) h.removeCallbacks(hoiLap);
-            MainActivity.log(this, "[" + gio() + "] NỀN   \"" + e.title + "\" đã chạy hết giờ — thôi hỏi gia hạn");
+            MainActivity.log(this, "[" + gio() + "] NỀN   \"" + e.title + "\" đã chạy hết giờ — thôi hỏi");
         }
         /* app đang hiện thì lớp web đã đọc rồi — nền im để khỏi đọc hai lần */
         if (e.hoi != null) { batDauHoi(e); updateOngoing(); return; }
@@ -325,7 +325,7 @@ public class QuestService extends Service {
     /** Hỏi gia hạn: bật màn hình, mở app đè lên app khác, đọc câu hỏi; lặp mỗi phút tới khi anh chọn. */
     private void batDauHoi(Ev e) {
         hoiCho = e.hoi; hoiTitle = e.title == null ? "Nhịp Ngày" : e.title; hoiText = e.text == null ? "" : e.text;
-        MainActivity.log(this, "[" + gio() + "] NỀN   " + hoiTitle + " · hỏi gia hạn / hủy, nhắc mỗi phút tới khi anh chọn");
+        MainActivity.log(this, "[" + gio() + "] NỀN   " + hoiTitle + " · đọc câu hỏi hết giờ (đúng các nút trên hộp), nhắc mỗi phút tới khi anh chọn");
         if (hoiLap != null && h != null) h.removeCallbacks(hoiLap);
         hoiLap = new Runnable() { @Override public void run() {
             if (hoiCho == null || dung) return;
