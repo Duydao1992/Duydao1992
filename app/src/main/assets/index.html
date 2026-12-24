@@ -1483,9 +1483,16 @@ function schedule(items){
     else {
       /* thẻ đã xong / đã huỷ mà anh kéo tay sang chỗ khác (24/12): giữ giờ đã làm, không chiếm giờ,
          không đẩy con trỏ -> kéo thẻ đã xong đi đâu cũng không làm đổi giờ các thẻ khác */
-      { const g=stOf(i.id)?ghimOf(i.id):null; if(g&&g.s!=null){ const a=Number(g.s), b=Math.max(Number(g.e),a);
+      { const g=stOf(i.id)?ghimOf(i.id):null; if(g&&g.s!=null&&!g.doi){ const a=Number(g.s), b=Math.max(Number(g.e),a);
           plan[i.id]={st:a,en:b};
           continue; } }
+      /* 24/12 18:01 (anh chốt): thẻ ✓ xong / ✗ huỷ anh kéo tay -> LẤY GIỜ CHỖ MỚI, chiếm đủ số phút của thẻ,
+         đẩy các thẻ sau xuống (kéo lên hay xuống đều vậy). Không cắt, không rút. */
+      { const g=stOf(i.id)?ghimOf(i.id):null; if(g&&g.doi){
+          let a=t, k=0;
+          while(k++<200){ const conf=used.filter(b=>b.id!==i.id&&a<b.e+GAP&&a+Math.max(m,1)>b.s-GAP);
+            if(!conf.length) break; a=conf.reduce((x,y)=>y.e>x.e?y:x).e+GAP; }
+          plan[i.id]={st:a,en:a+m}; used.push({s:a,e:a+m,id:i.id}); t=Math.max(t,a+m+GAP); continue; } }
       st=t; if(isPlanCard(i)) st=Math.max(st,offOf(PLANAFTER));
       /* thẻ anh bấm "làm lại" mà đã trôi qua -> kéo tới bây giờ */
       if((giuLai(i.id)||dangDo(i))&&!stOf(i.id)&&st+m<=N) st=Math.max(st,Math.round(N));
@@ -1825,8 +1832,8 @@ function schedule(items){
      không hiện giờ theo lịch nữa. Thẻ ✓ không qua ▶ thì không biết giờ thật -> giữ như cũ. */
   if(state.rec&&state.rec.d===d10()&&state.rec.map){
     for(const r of rows){
-      const rc=r.status?state.rec.map[r.i.id]:null;
-      if(rc&&rc.t){ r.st=Number(rc.s); r.en=Math.max(Number(rc.e),r.st+1); r.that=1; }
+      const rc=r.status?state.rec.map[r.i.id]:null, gd=ghimOf(r.i.id);
+      if(rc&&rc.t&&!(gd&&gd.doi)){ r.st=Number(rc.s); r.en=Math.max(Number(rc.e),r.st+1); r.that=1; }
     }
   }
   /* luôn hiện theo trục thời gian; thẻ không mốc giờ đã lấy giờ nối tiếp thẻ anh kéo nó xuống dưới,
@@ -1834,7 +1841,7 @@ function schedule(items){
   rows.sort((a,b)=>a.st-b.st || (pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
   /* thẻ đã xong / đang chạy mà anh kéo tay: giữ nhãn giờ, đặt đúng chỗ anh thả (ngay dưới thẻ đứng trước nó) */
   {
-    const laGhim=r=>{ const g=ghimOf(r.i.id); return g&&(r.status||(run&&run.id===r.i.id))?g:null; };
+    const laGhim=r=>{ const g=ghimOf(r.i.id); return g&&!g.doi&&(r.status||(run&&run.id===r.i.id))?g:null; };
     const gh=rows.filter(r=>laGhim(r));
     if(gh.length){
       for(const r of gh){ const g=laGhim(r), rc=state.rec&&state.rec.d===d10()&&state.rec.map?state.rec.map[r.i.id]:null;
@@ -1896,7 +1903,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='20.1';
+const APPVER='20.2';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -3752,7 +3759,10 @@ function endDrag(){
   /* thẻ đã xong / đã huỷ / đang chạy: nhớ nhãn giờ hiện tại để kéo đi đâu cũng giữ nguyên giờ đã làm */
   try{
     const kid=el.dataset.id, ki=state.items.find(x=>x.id===kid);
-    if(ki&&!ki.fx&&(stOf(kid)||(run&&run.id===kid))){
+    if(ki&&!ki.fx&&stOf(kid)&&!(run&&run.id===kid)){
+      datGhim(kid,{doi:1});
+      LOG('INFO','Kéo "'+ki.t+'" ('+(stOf(kid)==='done'?'đã xong':'đã huỷ')+') sang chỗ mới — lấy giờ chỗ mới, chiếm '+ki.m+' phút, đẩy các thẻ sau xuống');
+    } else if(ki&&!ki.fx&&run&&run.id===kid){
       const r0=schedule(visible()).find(x=>x.i.id===kid&&!(x.part>1));
       const cu=ghimOf(kid);
       datGhim(kid,cu&&cu.s!=null?cu:{s:r0?r0.st:nowMin(),e:r0?r0.en:nowMin()});
@@ -3762,7 +3772,7 @@ function endDrag(){
   /* Thẻ CHƯA làm: như trước, thứ tự danh sách lấy theo thứ tự đang hiện (để thả giữa 2 thẻ là nằm giữa 2 thẻ đó về giờ).
      Thẻ đã xong / đã huỷ / đang chạy (24/12): CHỈ thẻ đó đổi chỗ — nếu ghi lại cả danh sách theo thứ tự đang hiện
      thì các thẻ khác âm thầm đổi thứ tự và đổi giờ, dù thẻ anh kéo đã làm xong rồi. */
-  const keoXong=(()=>{ const ki=state.items.find(x=>x.id===el.dataset.id); return !!(ki&&!ki.fx&&(stOf(ki.id)||(run&&run.id===ki.id))); })();
+  const keoXong=(()=>{ const ki=state.items.find(x=>x.id===el.dataset.id); return !!(ki&&!ki.fx&&run&&run.id===ki.id); })();   /* chỉ thẻ đang chạy giữ giờ */
   if(!keoXong){ let k=0; state.items=state.items.map(i=>vis.includes(i.id)?q[k++]:i); }
   else {
     const kid=el.dataset.id, the=[...listEl.querySelectorAll('.card')];
