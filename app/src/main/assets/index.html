@@ -1862,6 +1862,24 @@ function schedule(items){
       rows.length=0; rows.push(...conLai);
     }
   }
+  /* 24/12: thẻ cố định LUÔN đứng đúng thứ tự mốc 🔒 (giờ nào trước ở trên) — vd Ăn trưa 🔒11:50 phải trên Học Tập Chiều 🔒13:20,
+     kể cả khi thẻ đã ✓/✗ đang hiện giờ làm thật (Học Tập Chiều bấm ✗ lúc 12:04, Ăn trưa ✓ lúc 12:05).
+     Thẻ cố định đã ✓/✗ được đặt lại: sau mọi thẻ cố định có mốc sớm hơn, trước thẻ cố định có mốc muộn hơn,
+     trong khoảng đó thì đứng theo giờ hiện trên thẻ. Thẻ không cố định giữ nguyên thứ tự theo giờ. */
+  {
+    const fo=r=>offOf(r.i.fx);
+    const di=rows.filter(r=>r.i.fx&&r.status&&!r.drop).sort((a,b)=>fo(a)-fo(b)||a.st-b.st);
+    if(di.length){
+      const kq=rows.filter(r=>!di.includes(r));
+      for(const r of di){
+        let lo=0; kq.forEach((x,k)=>{ if(x.i.fx&&!x.drop&&fo(x)<=fo(r)) lo=k+1; });
+        let hi=kq.length; for(let k=lo;k<kq.length;k++){ const x=kq[k]; if(x.i.fx&&!x.drop&&fo(x)>fo(r)){ hi=k; break; } }
+        let at=kq.length; for(let k=0;k<kq.length;k++){ if(kq[k].st>r.st){ at=k; break; } }
+        kq.splice(Math.min(Math.max(at,lo),hi),0,r);
+      }
+      rows.length=0; rows.push(...kq);
+    }
+  }
   for(const r of rows){                 /* đã qua giờ thực tế mà chưa làm -> ✗ và làm mờ */
     if(r.status) continue;              /* hàng phần 2 cũng phải bị đánh ✗ khi đã qua giờ */
     if(run&&run.id===r.i.id) continue;
@@ -1900,7 +1918,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='20.4';
+const APPVER='20.5';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
