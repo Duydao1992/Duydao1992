@@ -343,7 +343,14 @@ public class MainActivity extends AppCompatActivity {
             ttsVol = (float) (vol >= 0 && vol <= 1 ? vol : 0.9);   /* 0% là 0%, không đổi thành 90% (23/12) */
             ttsRate = (float) (rate > 0 ? rate : 1);
             ttsVoice = voice == null ? "" : voice;
-            appOnTop = appVisible;
+            /* 24/12: "app có đang hiện không" lấy theo vòng đời màn hình (onStart/onStop), KHÔNG theo lớp web.
+               Lớp web báo trễ / sai (vd vừa ẩn mà lần gửi lịch cuối vẫn ghi "đang hiện") thì nền tưởng app đang mở,
+               không đọc, còn app đang ẩn cũng không đọc -> chỉ còn thông báo chữ, mất tiếng. */
+            if (appVisible != hienThat) {
+                long bay = System.currentTimeMillis();
+                if (bay - lechGhiLuc > 600000L) { lechGhiLuc = bay; log(MainActivity.this, "[" + new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + "] INFO   Lớp web báo app " + (appVisible ? "đang hiện" : "đang ẩn") + " nhưng màn hình thật " + (hienThat ? "đang hiện" : "đang ẩn") + " → theo màn hình thật"); }
+            }
+            appOnTop = hienThat;
             plan(eventsJson, title, bg);
         }
 
@@ -440,6 +447,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private boolean appOnTop = false;
+    private volatile boolean hienThat = false;   /* theo onStart / onStop */
+    private long lechGhiLuc = 0;
     private float ttsVol = 0.9f, ttsRate = 1f;
     private String ttsVoice = "";
 
@@ -553,7 +562,7 @@ public class MainActivity extends AppCompatActivity {
        app vừa mở mà nền tưởng còn ẩn -> nền và app cùng đọc 1 câu; app vừa ẩn mà nền tưởng còn mở -> không ai đọc. */
     private volatile boolean nenBat = false;
     private void baoHienAn(boolean hien) {
-        appOnTop = hien;
+        appOnTop = hien; hienThat = hien;
         if (!nenBat) return;
         try {
             Intent it = new Intent(this, QuestService.class);

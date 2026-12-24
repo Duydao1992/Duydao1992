@@ -304,6 +304,17 @@ public class QuestService extends Service {
                 + (appOnTop ? "KHÔNG (app đang mở, lớp web đọc)"
                             : (doc ? "giao cho " + cach : "KHÔNG (bộ đọc chưa sẵn sàng, thử lại sau 1,5 giây)"))
                 + " · loa báo thức " + Speaker.alarmVolPct() + "%" + (e.wake ? " · " + tinhTrangMay() : ""));
+        /* LƯỚI AN TOÀN (24/12 "chỉ báo chữ mà không có âm thanh"): nền nhường app đọc mà 25 giây sau vẫn chưa
+           có câu nào được đọc (app treo / bị máy cho ngủ / báo sai đang mở) -> nền tự đọc. */
+        if (appOnTop && h != null && e.text != null) {
+            final String tx2 = e.text; final long luc = System.currentTimeMillis(); final String td = e.title;
+            h.postDelayed(new Runnable() { @Override public void run() {
+                if (dung || Speaker.docTuLuc() >= luc || Speaker.dangDoc() || Speaker.vuaDoc(tx2)) return;
+                byte[] san = "edge".equals(engine()) ? EdgeTts.daCo(tx2, edgeVoice(), rate) : null;
+                boolean ok = (san != null && Speaker.playMp3(QuestService.this, san, vol, tx2)) || Speaker.say(tx2, vol, rate, voice);
+                MainActivity.log(QuestService.this, "[" + gio() + "] NỀN   \"" + td + "\": app báo đang mở mà 25 giây chưa đọc → nền đọc thay" + (ok ? "" : " (bộ đọc chưa sẵn sàng)"));
+            }}, 25000L);
+        }
         alert(e.title == null ? "Nhịp Ngày" : e.title, e.text, e.wake);
         /* thông báo toàn màn hình có thể bị máy chặn (Android 14+ / Không làm phiền / Xiaomi):
            màn hình đang TẮT thì tự mở app — app có cờ bật màn hình — để màn hình sáng lên */

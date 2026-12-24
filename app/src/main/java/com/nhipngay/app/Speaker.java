@@ -77,7 +77,10 @@ public class Speaker {
     static synchronized boolean vuaDoc(String text) {
         return !cauVua.isEmpty() && cauVua.equals(chuan(text)) && System.currentTimeMillis() - cauVuaLuc < TRUNG_MS;
     }
-    private static void ghiNhanDoc(String text) { cauVua = chuan(text); cauVuaLuc = System.currentTimeMillis(); }
+    private static void ghiNhanDoc(String text) { cauVua = chuan(text); cauVuaLuc = System.currentTimeMillis(); docLuc = cauVuaLuc; }
+    private static volatile long docLuc = 0;
+    /** Lúc gần nhất có câu bắt đầu đọc (bất kể câu nào, ai đọc). */
+    static long docTuLuc() { return docLuc; }
     private static void boQuaTrung(String cach, String text) {
         String n = text.length() > 60 ? text.substring(0, 60) + "…" : text;
         ghi("Bỏ qua (" + cach + "): câu này vừa bắt đầu đọc " + Math.round((System.currentTimeMillis() - cauVuaLuc) / 1000.0) + " giây trước — " + n);
