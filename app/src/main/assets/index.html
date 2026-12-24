@@ -1412,8 +1412,7 @@ function schedule(items){
   if(llDat) for(const id in llDat) if(!skip.has(id)) used.push({s:llDat[id].s,e:llDat[id].e,id,cd:1});
   /* thẻ đã xong anh kéo tay đi chỗ khác: khoảng giờ ĐÃ QUA của nó vẫn nằm đó (như trước khi kéo),
      để thẻ ✗ quá giờ quanh nó không bị dời giờ */
-  for(const i of items){ const g=stOf(i.id)?ghimOf(i.id):null;
-    if(g&&g.s!=null&&!skip.has(i.id)&&Math.max(Number(g.e),Number(g.s))<=N) used.push({s:Number(g.s),e:Math.max(Number(g.e),Number(g.s)),id:i.id}); }
+  /* (bỏ 24/12 18:35) — thẻ ✓/✗ kéo tay nay lấy giờ chỗ mới, không còn giữ khối giờ cũ */
   /* ★!: cắt NHIỀU PHẦN quanh các khối đã có (thẻ cố định, phần của thẻ đứng trên), mỗi phần
      ít nhất 5 phút, chừa 5 phút nghỉ hai bên. Thẻ không cố định xếp sau thì bị đẩy ra sau. */
   const datNhieuPhan=(i,st,m,dangChay)=>{
@@ -1483,12 +1482,10 @@ function schedule(items){
     else {
       /* thẻ đã xong / đã huỷ mà anh kéo tay sang chỗ khác (24/12): giữ giờ đã làm, không chiếm giờ,
          không đẩy con trỏ -> kéo thẻ đã xong đi đâu cũng không làm đổi giờ các thẻ khác */
-      { const g=stOf(i.id)?ghimOf(i.id):null; if(g&&g.s!=null&&!g.doi){ const a=Number(g.s), b=Math.max(Number(g.e),a);
-          plan[i.id]={st:a,en:b};
-          continue; } }
+
       /* 24/12 18:01 (anh chốt): thẻ ✓ xong / ✗ huỷ anh kéo tay -> LẤY GIỜ CHỖ MỚI, chiếm đủ số phút của thẻ,
          đẩy các thẻ sau xuống (kéo lên hay xuống đều vậy). Không cắt, không rút. */
-      { const g=stOf(i.id)?ghimOf(i.id):null; if(g&&g.doi){
+      { const g=stOf(i.id)?ghimOf(i.id):null; if(g){
           let a=t, k=0;
           while(k++<200){ const conf=used.filter(b=>b.id!==i.id&&a<b.e+GAP&&a+Math.max(m,1)>b.s-GAP);
             if(!conf.length) break; a=conf.reduce((x,y)=>y.e>x.e?y:x).e+GAP; }
@@ -1833,7 +1830,7 @@ function schedule(items){
   if(state.rec&&state.rec.d===d10()&&state.rec.map){
     for(const r of rows){
       const rc=r.status?state.rec.map[r.i.id]:null, gd=ghimOf(r.i.id);
-      if(rc&&rc.t&&!(gd&&gd.doi)){ r.st=Number(rc.s); r.en=Math.max(Number(rc.e),r.st+1); r.that=1; }
+      if(rc&&rc.t&&!gd){ r.st=Number(rc.s); r.en=Math.max(Number(rc.e),r.st+1); r.that=1; }
     }
   }
   /* luôn hiện theo trục thời gian; thẻ không mốc giờ đã lấy giờ nối tiếp thẻ anh kéo nó xuống dưới,
@@ -1841,7 +1838,7 @@ function schedule(items){
   rows.sort((a,b)=>a.st-b.st || (pos.get(a.i.id)??0)-(pos.get(b.i.id)??0));
   /* thẻ đã xong / đang chạy mà anh kéo tay: giữ nhãn giờ, đặt đúng chỗ anh thả (ngay dưới thẻ đứng trước nó) */
   {
-    const laGhim=r=>{ const g=ghimOf(r.i.id); return g&&!g.doi&&(r.status||(run&&run.id===r.i.id))?g:null; };
+    const laGhim=r=>{ const g=ghimOf(r.i.id); return g&&!r.status&&run&&run.id===r.i.id?g:null; };   /* chỉ thẻ đang chạy giữ giờ */
     const gh=rows.filter(r=>laGhim(r));
     if(gh.length){
       for(const r of gh){ const g=laGhim(r), rc=state.rec&&state.rec.d===d10()&&state.rec.map?state.rec.map[r.i.id]:null;
@@ -1903,7 +1900,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='20.2';
+const APPVER='20.3';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
