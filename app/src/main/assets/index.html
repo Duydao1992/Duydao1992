@@ -1961,7 +1961,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='20.8';
+const APPVER='20.9';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -2590,6 +2590,22 @@ function ghVe(){
     <button class="no" data-gh="huy" type="button">✗ Hủy thẻ này</button></div></div>`;
   box.querySelectorAll('[data-gh]').forEach(b=>b.addEventListener('click',()=>ghChon(b.dataset.gh)));
 }
+function ghCongGio(i,x){
+  if(!(x>0)) return;
+  if(run&&run.id===i.id){
+    const last=run.segs.length-1;
+    if(run.idx>=last){                                   /* đang ở đoạn cuối: cộng thẳng vào đồng hồ */
+      if(run.paused) run.pLeft+=x*60; else run.endAt+=x*60000;
+      run.warned=false;
+    } else {                                              /* còn đoạn sau (pomodoro): kéo dài đoạn làm cuối */
+      run.segs=run.segs.map(sg=>sg.slice()); run.segs[last][1]+=x;
+    }
+    LOG('INFO','⏰ "'+i.t+'" '+(run.paused?'đang tạm dừng':'đang chạy')+' — đồng hồ được cộng thêm '+x+' phút, còn '+Math.max(1,Math.round((segLeft()+run.segs.slice(run.idx+1).reduce((t,sg)=>t+(sg[0]==='w'?sg[1]*60:0),0))/60))+' phút làm');
+    return;
+  }
+  const pr=progOf(i.id);
+  if(pr){ pr.left=(Number(pr.left)||0)+x*60; LOG('INFO','⏰ "'+i.t+'" đang dở — phần còn lại được cộng thêm '+x+' phút'); }
+}
 function ghChon(v){
   if(!ghDang) return;
   const {i,E}=ghDang;
@@ -2609,6 +2625,10 @@ function ghChon(v){
     state.gh=(state.gh&&state.gh.d===d10())?state.gh:{d:d10(),map:{}};
     state.gh.map[i.id]=(state.gh.map[i.id]||0)+x;
     LOG('INFO','⏰ Hết giờ "'+i.t+'" → gia hạn +'+x+' phút (tổng '+state.gh.map[i.id]+'/'+GH_MAX+'), thẻ phía sau dời xuống');
+    /* 25/12 (log 06:30 "Tập khớp"): gia hạn chỉ nới khung 🔒 mà KHÔNG cộng giờ cho đồng hồ của thẻ → thẻ đang chạy
+       hết đồng hồ sau đó vài giây và tự ✓ luôn. Gia hạn x phút = thẻ được làm thêm x phút: cộng vào đồng hồ
+       (đang chạy / đang tạm dừng) hoặc vào phần còn dở nếu thẻ đang bị gác. */
+    try{ ghCongGio(i,x); }catch(e){ LOG('ERROR','Cộng giờ gia hạn lỗi: '+(e.message||e)); }
     try{ speakRaw('Đã gia hạn '+i.t+' thêm '+x+' phút.'); }catch(_){}
   }
   ghDang=null; ghVe();
