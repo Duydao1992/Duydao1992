@@ -860,6 +860,13 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
 .pitem .ph1 .uu{font-size:10px;color:var(--mu);font-weight:600}
 .pitem textarea{width:100%;margin-top:8px;background:var(--s1);border:1px solid var(--bd);border-radius:11px;padding:9px;font-size:12.5px;line-height:1.6;min-height:70px;resize:vertical}
 .pitem .rm{background:none;border:0;color:#ff7b7d;font-size:12px;font-weight:700;padding:3px 6px}
+.pitem.bo{opacity:.55;border-style:dashed}
+.pitem.bo .nmp{text-decoration:line-through}
+.pitem .hoan{background:none;border:1px solid var(--bd);border-radius:9px;color:#8fd3ff;font-size:12px;font-weight:700;padding:5px 9px}
+#sheetHx h2{margin-bottom:6px}
+#sheetHx .acts{display:flex;gap:10px;margin-top:14px}
+#sheetHx .acts button{flex:1;padding:12px 16px}
+#hxOk{background:#e5484d;color:#fff;border:0;border-radius:14px;font-weight:800}
 /* danh sách việc nhỏ trong màn LÊN LỊCH: mỗi dòng là một ô tick của ngày mai */
 .plck{margin-top:9px}
 .plck .ckhead{font-size:10.5px;color:var(--mu);font-weight:700;margin:0 2px 6px}
@@ -899,6 +906,13 @@ body.wide .hbActs{position:sticky;top:0;z-index:5;background:var(--bg);padding:6
   <div class="acts"><button class="save" id="detClose" type="button">Đóng</button></div>
 </div>
 
+<div class="scrim lv3" id="scrimHx"></div>
+<div class="sheet lv3" id="sheetHx" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h2 id="hxTit">Chắc chắn xoá?</h2>
+  <div class="vstat" id="hxSub" style="text-align:left"></div>
+  <div class="acts"><button class="del" id="hxNo" type="button">Không</button><button id="hxOk" type="button">Xoá</button></div>
+</div>
 <div class="scrim lv3" id="scrimLk"></div>
 <div class="sheet lv3" id="sheetLk" role="dialog" aria-modal="true">
   <div class="grab"></div>
@@ -1127,7 +1141,7 @@ const runSnap=()=>{ try{ return run?{d:d10(),id:run.id,segs:run.segs,idx:run.idx
   catch(_){ return state.runNow||null; } };
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({items:state.items,cats:state.cats,start:state.start,
   voice:state.voice,msg:state.msg,lockPwd:state.lockPwd,hist:state.hist,rec:state.rec,fired:state.fired,seeded:state.seeded,arch:state.arch,goals:state.goals,prog:state.prog,dharma:state.dharma,pend:state.pend,autoP:state.autoP,chk:state.chk,
-  gh:state.gh,ghHoi:state.ghHoi,keoQua:state.keoQua,ghim:state.ghim||null,khoaHen:state.khoaHen||null,keep:state.keep,resume:state.resume,dungHet:state.dungHet||null,runNow:runSnap()}));}
+  gh:state.gh,ghHoi:state.ghHoi,keoQua:state.keoQua,ghim:state.ghim||null,khoaHen:state.khoaHen||null,boNgay:state.boNgay||null,keep:state.keep,resume:state.resume,dungHet:state.dungHet||null,runNow:runSnap()}));}
   catch(e){try{LOG('ERROR','Không lưu được dữ liệu: '+(e.message||e));}catch(_){}} };
 
 /* ===================== NHẬT KÝ ===================== */
@@ -1300,11 +1314,17 @@ function showsOn(i,d){
   if(out.length!==state.items.length){ state.items=out; }
 })();
 const tmrDow=()=>(todayDow+1)%7;
-const tmrKey=()=>{const d=ngayGoiTen();d.setDate(d.getDate()+1);
-  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+/* 24/12: mã ngày mai phải cùng kiểu với d10() (ngày của giờ Bắt đầu). Trước đây lấy theo ngày GỌI TÊN +1,
+   nên với Bắt đầu 22:00 lịch lên cho ngày mai bị áp dụng trễ 1 ngày (lên tối thứ Năm cho thứ Sáu thì sang thứ Bảy mới áp dụng). */
+const keyOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const tmrKey=()=>{const d=logicalNow();d.setDate(d.getDate()+1);return keyOf(d);};
+/* thẻ anh XOÁ RIÊNG cho một ngày (trong bảng Lên Lịch Cho Ngày Mai) — các ngày khác vẫn lặp như cũ */
+function boCo(key,id){ const b=state.boNgay; return !!(b&&b[key]&&b[key][id]); }
+function datBo(key,id,on){ state.boNgay=state.boNgay||{}; const m=state.boNgay[key]||(state.boNgay[key]={});
+  if(on) m[id]=1; else delete m[id]; if(!Object.keys(m).length) delete state.boNgay[key]; }
 const isPlanCard=i=>!!(i&&i.plan);
 const onDay=d=>state.items.filter(i=>showsOn(i,d));
-const visible=()=>onDay(todayDow);
+const visible=()=>onDay(todayDow).filter(i=>!boCo(d10(),i.id));
 
 /* số pomodoro -> tổng phút, và ngược lại */
 function segsFromN(n){const s=[];for(let k=1;k<=n;k++){s.push(['w',POM.w]);if(k<n)s.push(['b',k%POM.every===0?POM.lb:POM.b]);}return s;}
@@ -1918,7 +1938,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='20.5';
+const APPVER='20.6';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -2766,6 +2786,7 @@ function pushPlan(){
       const base2=dayStartMs()+1440*60000;
       for(const i of onDay(tmrDow())){
         if(!i.fx||isPlanCard(i)) continue;
+        if(boCo(tmrKey(),i.id)) continue;          /* anh đã xoá thẻ này khỏi ngày mai */
         const at=base2+offOf(i.fx)*60000;
         if(at<=Date.now()) continue;
         ev.push({at,w:1,title:'Tới giờ: '+i.t,
@@ -2900,7 +2921,7 @@ function toast(msg){
 let planAdd=false, planCardId=null;
 /* màn LÊN LỊCH chỉ dành cho Công việc và Học tập — ba phân loại kia không lên lịch trước */
 const lenLich=k=>k==='cv'||k==='ht';
-const pendOf=()=>{ if(!state.pend||state.pend.d!==tmrKey()) state.pend={d:tmrKey(),det:{},mins:{},add:[]};
+const pendOf=()=>{ if(!state.pend||state.pend.d!==tmrKey()) state.pend={d:tmrKey(),tao:d10(),det:{},mins:{},add:[]};
   return state.pend; };
 function detForDow(i,dow){ const d=i&&i.det; if(!d) return '';
   return d.mode==='week'?((d.days||{})[dow]||''):(d.one||''); }
@@ -2913,7 +2934,7 @@ function openPlan(id){
   renderPlanList();
   document.getElementById('scrimP').classList.add('on');
   const sh=document.getElementById('sheetP'); sh.classList.add('on'); sh.scrollTop=0;
-  const n=onDay(dw).filter(i=>!isPlanCard(i)).length;
+  const n=onDay(dw).filter(i=>!isPlanCard(i)&&!boCo(tmrKey(),i.id)).length;
   speak('planStart',{thu:DOW[dw],so:n});
   LOG('INFO','🗓 Mở bảng lên lịch cho '+DOW[dw]);
 }
@@ -2944,11 +2965,16 @@ function renderPlanList(){
     const c=CATof(i.k), Q=QU(i.q);
     const txt=(P.det[i.id]!=null)?P.det[i.id]:detForDow(i,dw);
     const mn=(P.mins[i.id]!=null)?P.mins[i.id]:i.m;
+    if(boCo(tmrKey(),i.id)) return `<div class="pitem bo" data-id="${i.id}">
+      <div class="ph1"><span class="dot" style="width:10px;height:10px;border-radius:3px;background:${c.c}"></span>
+        <span class="nmp">${esc(i.t)}</span><span class="uu">đã xoá khỏi ${DOW[dw]}</span>
+        <button class="hoan" data-hoan="${i.id}" type="button">↩ Khôi phục</button></div></div>`;
     return `<div class="pitem" data-id="${i.id}">
       <div class="ph1"><span class="dot" style="width:10px;height:10px;border-radius:3px;background:${c.c}"></span>
         <span class="nmp">${esc(i.t)}</span>
         <span class="uu" style="color:${Q.c}">${Q.sym}</span>
-        <input type="number" min="1" max="1440" step="5" data-pm="${i.id}" value="${mn}"><span class="uu">phút</span></div>
+        <input type="number" min="1" max="1440" step="5" data-pm="${i.id}" value="${mn}"><span class="uu">phút</span>
+        <button class="rm" data-boxoa="${i.id}" type="button">Xoá</button></div>
       ${plBox(i.id,txt,'Việc nhỏ cho '+DOW[dw])}</div>`;}).join('');
   const news=(P.add||[]).filter(o=>lenLich(o.k)).map((o,k)=>`<div class="pitem new" data-new="${k}">
       <div class="ph1"><span class="dot" style="width:10px;height:10px;border-radius:3px;background:${CATof(o.k).c}"></span>
@@ -2983,6 +3009,16 @@ document.getElementById('pList').addEventListener('click',e=>{
     const vals=[...box.querySelectorAll('[data-pl]')].map(x=>x.value);
     vals.splice(Number(br.dataset.plk),1); if(!vals.length) vals.push('');
     plSet(id,vals.join('\n')); renderPlanList(); return; }
+  const bx=e.target.closest('[data-boxoa]');
+  if(bx){ const it=state.items.find(x=>x.id===bx.dataset.boxoa); if(!it) return; const dw=tmrDow(), key=tmrKey();
+    hoiXoa('Xoá “'+it.t+'” khỏi '+DOW[dw]+'?','Chỉ xoá cho '+DOW[dw]+'. Các ngày khác thẻ vẫn lặp như cũ.',()=>{
+      datBo(key,it.id,true); save(); renderPlanList();
+      LOG('INFO','🗓 Xoá "'+it.t+'" khỏi riêng '+DOW[dw]+' ('+key+') — các ngày khác giữ nguyên');
+      toast('Đã xoá “'+it.t+'” khỏi '+DOW[dw]); });
+    return; }
+  const bh=e.target.closest('[data-hoan]');
+  if(bh){ const it=state.items.find(x=>x.id===bh.dataset.hoan); datBo(tmrKey(),bh.dataset.hoan,false); save(); renderPlanList();
+    if(it) LOG('INFO','🗓 Khôi phục "'+it.t+'" cho '+DOW[tmrDow()]); return; }
   const b=e.target.closest('[data-rmnew]'); if(!b) return;
   pendOf().add.splice(Number(b.dataset.rmnew),1); save(); renderPlanList();
 });
@@ -3016,6 +3052,14 @@ function dropDupes(){                   /* dọn thẻ trùng id do lỗi kéo t
   }
 }
 function applyPending(){
+  /* lịch lên bằng bản cũ (chưa có 'tao') mang mã ngày gọi tên +1 — với Bắt đầu từ 12:00 trở đi thì mã đó lệch 1 ngày, đổi về đúng */
+  if(state.pend&&!state.pend.tao&&DAYSTART>=720&&state.pend.d){
+    const [y,mo,da]=state.pend.d.split('-').map(Number), t=new Date(y,mo-1,da); t.setDate(t.getDate()-1);
+    const cu=state.pend.d; state.pend.d=keyOf(t); state.pend.tao='doi';
+    LOG('INFO','🗓 Sửa mã ngày của lịch đã lên: '+cu+' → '+state.pend.d); save();
+  }
+  /* dọn các ngày đã qua trong danh sách thẻ xoá riêng từng ngày */
+  if(state.boNgay){ const nay=d10(); let doi=false; for(const k in state.boNgay) if(k<nay){ delete state.boNgay[k]; doi=true; } if(doi) save(); }
   const P=state.pend;
   if(!P||P.d!==d10()) return;
   const dw=todayDow; let n=0;
@@ -3172,6 +3216,7 @@ function weekDays(off){                   /* thứ 2 -> chủ nhật, off=-1 là
 }
 function cellOf(i,day,todayKey){
   if(!showsOn(i,day.dow)) return {c:'n',t:'·',lab:'ngày không lặp'};
+  if(boCo(day.key,i.id)) return {c:'n',t:'·',lab:'đã xoá riêng ngày này'};
   const st=histOn(day.key)[i.id];
   if(st==='done')   return {c:'v',t:'✓',lab:'hoàn thành'};
   if(st==='cancel') return {c:'x',t:'✗',lab:'chưa hoàn thành'};
@@ -3194,7 +3239,7 @@ function renderHabit(){
       <div class="gstreak">${done}/${plan||0}</div></div>`;
   }).join('');
   const foot=days.map(day=>{
-    const plan=items.filter(i=>showsOn(i,day.dow)).length;
+    const plan=items.filter(i=>showsOn(i,day.dow)&&!boCo(day.key,i.id)).length;
     const done=items.filter(i=>histOn(day.key)[i.id]==='done').length;
     return `<div class="gc hd${day.key===tk?' now tdy':''}" style="font-size:9.5px">${plan?done+'/'+plan:'—'}</div>`;
   }).join('');
@@ -3897,6 +3942,13 @@ function lkNhap(){
 function lkVe(){ const x=lkNhap(); const b=document.getElementById('lkGo');
   b.textContent=x.hop?'Khoá '+x.h+':'+pad(x.m)+' (tới '+new Date(Date.now()+x.phut*60000).toTimeString().slice(0,5)+')':'Khoá';
   b.disabled=!x.hop; document.getElementById('lkStat').textContent=x.hop?' ':'Nhập từ 0:01 tới 23:59.'; }
+let hxLam=null;
+function hoiXoa(tit,sub,lam){ hxLam=lam; document.getElementById('hxTit').textContent=tit; document.getElementById('hxSub').textContent=sub||'';
+  document.getElementById('scrimHx').classList.add('on'); document.getElementById('sheetHx').classList.add('on'); }
+function dongHx(){ hxLam=null; document.getElementById('scrimHx').classList.remove('on'); document.getElementById('sheetHx').classList.remove('on'); }
+document.getElementById('hxNo').addEventListener('click',dongHx);
+document.getElementById('scrimHx').addEventListener('click',dongHx);
+document.getElementById('hxOk').addEventListener('click',()=>{ const f=hxLam; dongHx(); if(f) f(); });
 function openLk(){ lkVe(); document.getElementById('scrimLk').classList.add('on'); document.getElementById('sheetLk').classList.add('on'); }
 function closeLk(){ document.getElementById('scrimLk').classList.remove('on'); document.getElementById('sheetLk').classList.remove('on'); if(document.activeElement)document.activeElement.blur(); }
 function khoaTheoGio(phut){
@@ -3918,16 +3970,21 @@ function veNutKhoa(){
   const b=document.getElementById('lockBtn'); if(!b) return;
   if(state.khoaHen&&state.khoaHen.den<=Date.now()){ window.khoaHetGio(); return; }
   if(khoaHen()){
-    const con=Math.ceil((state.khoaHen.den-Date.now())/60000);
-    b.classList.add('on','hen'); b.textContent='🔒 '+Math.floor(con/60)+':'+pad(con%60);
+    b.classList.add('on','hen'); b.textContent='🔒 '+conHMS();
   } else {
     b.classList.remove('hen'); b.classList.toggle('on',locked); b.textContent=locked?'🔓':'🔒';
   }
 }
-setInterval(()=>{ try{ if(state.khoaHen) veNutKhoa(); }catch(_){} },1000);
+/* 24/12: đếm ngược có cả số giây — H:MM:SS */
+function conHMS(){ const g=Math.max(0,Math.ceil((state.khoaHen.den-Date.now())/1000));
+  return Math.floor(g/3600)+':'+pad(Math.floor(g/60)%60)+':'+pad(g%60); }
+/* vẽ lại đúng lúc sang giây mới (không lỡ giây, không tốn máy) */
+(function tickKhoa(){ let t=1000;
+  try{ if(state.khoaHen){ veNutKhoa(); if(state.khoaHen){ t=((state.khoaHen.den-Date.now())%1000+1000)%1000+15; if(t<60) t+=1000; } } }catch(_){}
+  setTimeout(tickKhoa,t); })();
 document.getElementById('lockBtn').addEventListener('click',()=>{
-  if(khoaHen()){ const d=new Date(state.khoaHen.den); const con=Math.ceil((state.khoaHen.den-Date.now())/60000);
-    toast('⏳ Đang khoá theo thời gian — còn '+dur(con)+', tự mở lúc '+pad(d.getHours())+':'+pad(d.getMinutes())+'. Không mở sớm được.'); return; }
+  if(khoaHen()){ const d=new Date(state.khoaHen.den);
+    toast('⏳ Đang khoá theo thời gian — còn '+conHMS()+', tự mở lúc '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+'. Không mở sớm được.'); return; }
   if(locked) openPw('unlock');
   else openLk();
 });
@@ -4289,7 +4346,7 @@ function drawWeekPng(off){
   x.fillStyle='#8b95a7'; x.font=F(700,14); x.fillText('TỔNG MỖI NGÀY',PAD+14,fy+FOOT/2+5);
   x.textAlign='center';
   days.forEach((d,k)=>{
-    const plan=items.filter(i=>showsOn(i,d.dow)).length;
+    const plan=items.filter(i=>showsOn(i,d.dow)&&!boCo(d.key,i.id)).length;
     const dn=items.filter(i=>histOn(d.key)[i.id]==='done').length;
     x.fillStyle=d.key===tk?'#e9edf4':'#8b95a7'; x.font=F(600,15);
     x.fillText(plan?dn+'/'+plan:'—',PAD+NW+DW*k+DW/2,fy+FOOT/2+5);
