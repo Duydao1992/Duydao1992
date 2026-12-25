@@ -1961,7 +1961,7 @@ let lateCount=0, overflowMin=0, overflowCount=0, droppedCount=0, trimmedList=[];
 
 /* ===================== GIỌNG ĐỌC ===================== */
 const TRUSTED='6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const APPVER='20.9';
+const APPVER='21.0';
 let lastPlanKey='';
 /* Các mốc đã giao cho dịch vụ nền: tiêu đề|phút -> giờ. Lúc app KHÔNG hiện, nền đọc mốc đó;
    lớp web phải im, nếu không một mốc bị đọc 2–3 lần (log 21/12 07:00 đọc CVC Sáng 4 lần). */
@@ -2477,18 +2477,36 @@ function step(){
     const warnAt=Math.min(120,Math.max(60,Math.round(Number(i.m)*6)));
     if(left<=warnAt&&left>0){run.warned=true;speak('almost',{con:Math.max(1,Math.round(left/60)),ten:i.t});}
   }
+  /* 25/12 (log 11:45:02 "Học Tập (Sáng)"): app ẩn/máy ngủ lâu thì đồng hồ web đứng; lúc mở lại, vòng này
+     chạy bù hàng loạt đoạn một lúc. Trước đây mỗi đoạn bù đều ĐỌC một câu → 12 câu chồng nhau trong 3 giây
+     ("đã làm 75 phút", "hết giờ nghỉ", "100 phút"... ) trong khi dịch vụ nền đã đọc đúng giờ từng câu rồi.
+     Nay: chạy bù im lặng, chỉ đọc câu của lần chuyển đoạn CUỐI (đoạn đang làm bây giờ), và chỉ khi câu đó
+     vừa mới tới (trong 90 giây) và nền chưa đọc. pushPlan/renderQuest cũng gọi 1 lần sau vòng, không gọi mỗi đoạn. */
+  let bu=0, cuoi=null;
   while(left<=0){
     if(run.segs[run.idx][0]==='w') run.worked+=run.segs[run.idx][1];
     run.idx++;
     /* app ẩn, trình chạy bị máy treo: tới lúc mở app mới xử lý. Đoạn kế tính từ lúc đoạn trước HẾT
        (không phải từ lúc mở app), và giờ xong là lúc hết giờ thật (log 22/12: Thể dục hết 18:17, 18:42 mới mở app) */
     const hetLuc=Math.min(run.endAt,Date.now());
-    if(run.idx>=run.segs.length){ finishItem(i.id,'done',{tuDong:1,luc:hetLuc}); return; }
+    if(run.idx>=run.segs.length){
+      if(bu>1) LOG('INFO','⏩ "'+i.t+'": app ngủ lâu, chạy bù '+bu+' lần chuyển đoạn — không đọc lại các câu đã qua');
+      finishItem(i.id,'done',{tuDong:1,luc:hetLuc}); return;
+    }
     const nx=run.segs[run.idx];
     run.endAt=hetLuc+nx[1]*60000; run.warned=false;
     left=segLeft();
-    if(nx[0]==='b') speak(nx[1]>=POM.lb?'breakLong':'breakShort',{phut:run.worked,nghi:nx[1]});
-    else speak('breakEnd',{ten:i.t});
+    bu++; cuoi={nx,luc:hetLuc};
+  }
+  if(cuoi){
+    const nx=cuoi.nx, tre=Date.now()-cuoi.luc;
+    const bo=(tre>90000)||nenDaLo(i.t,cuoi.luc)||(typeof nenLo==='function'&&nenLo(i.t));
+    if(!bo){
+      if(nx[0]==='b') speak(nx[1]>=POM.lb?'breakLong':'breakShort',{phut:run.worked,nghi:nx[1]});
+      else speak('breakEnd',{ten:i.t});
+    }
+    if(bu>1) LOG('INFO','⏩ "'+i.t+'": app ngủ lâu, chạy bù '+bu+' lần chuyển đoạn một lúc — chỉ xét đọc câu của đoạn đang làm'+(bo?', và câu đó cũng bỏ (nền đã đọc hoặc đã qua lâu)':''));
+    else if(bo) LOG('INFO','⏩ "'+i.t+'": chuyển đoạn lúc '+HM(nowMin()-Math.round(tre/60000))+' — nền đã đọc hoặc đã qua lâu, lớp web không đọc lại');
     renderQuest(); pushPlan();
   }
   paintRun();
